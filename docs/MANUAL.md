@@ -23,6 +23,20 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Ajustes da versão 1.11.1 – a coordenada copiada do Google Earth aparece exatamente igual
+
+- **A chamada de coordenada da prancha fica no vértice da referência.** O vértice onde você digitou a coordenada no
+  *Definir Referência* é o que aparece na chamada do lote, com exatamente o texto digitado (ex.: `6°27'18.69"S` / `47°23'37.19"O`).
+  Antes, a chamada ia para o P-01 do lote, que pode ser outro canto. Escolher outro vértice nas Pranchas continua valendo.
+- **No ponto de referência, a coordenada é a digitada, sem nenhum cálculo no meio.**
+- **Definir Referência:**
+  - os nomes dos vértices são os mesmos das pranchas (*vértice P-03 de Lote 01*);
+  - se o clique não pegar um vértice, o GeoPoint avisa antes;
+  - aceita o texto colado com rótulos (`Latitude: 6°27'18.69"S  Longitude: 47°23'37.19"O`).
+- **Conferência antes de emitir:** se o ponto de referência não estiver em nenhum vértice, aparece uma pendência com o vértice mais
+  próximo e a distância. Isso acontece quando as linhas foram movidas depois de definir a referência, e aí todas as coordenadas ficam
+  deslocadas. Uma diferença de 0,65" na longitude, por exemplo, são cerca de 20 m.
+
 ## Novidades da versão 1.11 – coordenadas iguais às do Google Earth, procedimento certo e dados num lugar só
 
 **Coordenadas no formato do Google Earth, iguais em todos os documentos**

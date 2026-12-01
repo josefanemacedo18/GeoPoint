@@ -260,7 +260,9 @@ public class SheetV15PreviewTests
         var ctx = TestProjects.Context(p);
         var spec = new SheetSpec { Kind = SheetKind.Atual, Title = "SITUAÇÃO ATUAL", LotIds = { lot.Id }, CoordTable = true };
         var comp = SheetPreview.Compose(ctx, new[] { lot }, spec, SheetTemplate.Default(), crs: CrsDef.Utm());
-        Assert.Contains(comp.Map, x => x is PText t && t.Text == "P-01" && t.Bold);
+        // A chamada fica no vértice da coordenada de referência (o ponto digitado; aqui, a origem do desenho).
+        string refName = RefVertex.Pick(ctx.Report(lot), ctx)!.Name;
+        Assert.Contains(comp.Map, x => x is PText t && t.Text == refName && t.Bold);
         Assert.Contains(comp.Sheet, x => x is PText t && t.Text.StartsWith("N "));
         // Padrão das pranchas: geográficas SIRGAS 2000 (grade em graus, minutos e segundos).
         var geo = SheetPreview.Compose(ctx, new[] { lot }, spec, SheetTemplate.Default());

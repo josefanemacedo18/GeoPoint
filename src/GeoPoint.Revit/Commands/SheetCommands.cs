@@ -50,8 +50,8 @@ public sealed class CmdPranchas : CommandBase
             if (!sp.Detailed) return new List<IdText> { new("", "Cada lote: o seu ponto") };
             var lot0 = s.Project.FindLot(sp.LotIds[0]);
             string current = "P-01";
-            if (lot0 is { RefX: double rx, RefY: double ry })
-                try { current = local.Report(lot0).Vertices.OrderBy(v => v.Internal.DistanceTo(new Vec2(rx, ry))).First().Name; } catch { }
+            if (lot0 is not null)
+                try { current = RefVertex.Pick(local.Report(lot0), local)?.Name ?? current; } catch { }
             var list = new List<IdText> { new("", $"Guardado no lote ({current})") };
             var seen = new HashSet<string>();
             foreach (var id in sp.LotIds)

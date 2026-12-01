@@ -144,6 +144,8 @@ public static class AngleText
         lat = lon = 0;
         if (string.IsNullOrWhiteSpace(text)) return false;
         string t = text.Trim().Replace('−', '-').Replace("\t", " ");
+        // Rótulos colados junto (janela do marcador do Google Earth, SIGEF...): "Latitude: 6°27'18.69"S Longitude: 47°23'37.19"O".
+        t = Regex.Replace(t, @"\b(latitude|longitude|lat|long|lon)\b\.?\s*[:=]?", " ", RegexOptions.IgnoreCase).Trim();
 
         var candidates = new List<(string a, string b)>();
         // Separado por ponto e vírgula ou barra.

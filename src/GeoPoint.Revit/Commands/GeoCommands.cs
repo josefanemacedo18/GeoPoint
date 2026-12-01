@@ -41,6 +41,14 @@ public sealed class CmdReferencia : CommandBase
         string viewInfo = ViewNorthText(s, out double viewRotation);
         string warning = NorthGuard.MismatchText(s);
         string info = $"Ponto clicado: X = {Fmt.Raw(a.X, 3)} m, Y = {Fmt.Raw(a.Y, 3)} m (coordenadas do desenho)" + (where.Length > 0 ? $" – {where}" : "");
+        // O ponto precisa ser um vértice: é nele que a coordenada digitada aparece, exatamente, na prancha e no memorial.
+        if (label.Length == 0 && s.Project.ActiveLots.Any() &&
+            !Ui.Confirm("Ponto fora dos vértices",
+                $"O ponto clicado (X = {Fmt.Raw(a.X, 3)} m, Y = {Fmt.Raw(a.Y, 3)} m) não é vértice de nenhum lote.\n\n" +
+                "A coordenada que você vai digitar vale para ESTE ponto: se ele não for exatamente o canto que você marcou no Google Earth, " +
+                "todas as coordenadas do projeto ficam deslocadas.\n\nUse o snap de extremidade/interseção para clicar no vértice.",
+                "Continuar com este ponto", "Cancelar e clicar de novo"))
+            return Result.Cancelled;
         var w = new ReferenceWindow("Coordenada do ponto de referência", info, true, north, s.Project.Reference, viewInfo, warning);
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
 
@@ -137,7 +145,8 @@ public sealed class CmdReferencia : CommandBase
         var utm = ctx2.Coords.ToCrs(a, CrsDef.Utm());
         var gfmt = new GeoPoint.Core.Memorial.ValueFormatter(s.Settings.Format);
         string utmText = utm is { } u ? $"UTM {gfmt.UtmZoneLabel(u)}: {gfmt.UtmEast(u)}, {gfmt.UtmNorth(u)}" : "";
-        string done = $"Ponto {(string.IsNullOrWhiteSpace(label) ? "" : label + " ")}definido em {gfmt.Lat(r.Lat)}, {gfmt.Lon(r.Lon)}.\n{utmText}{extra}\n\n" +
+        string done = $"Ponto {(string.IsNullOrWhiteSpace(where) ? "" : $"({where}) ")}definido em {gfmt.Lat(r.Lat)}, {gfmt.Lon(r.Lon)}.\n{utmText}{extra}\n\n" +
+                      (where.Length > 0 ? "Nas pranchas, a chamada de coordenada desse lote mostra este vértice, com exatamente esta coordenada.\n" : "") +
                       "Todas as coordenadas dos lotes passam a ser calculadas a partir deste ponto.";
         if (s.Project.ActiveLots.Any() && Ui.Confirm("Referência definida", done + "\n\nDeseja abrir os lotes no Google Earth agora para conferir sobre a imagem de satélite?",
                 "Conferir no Google Earth (KMZ)", "Não"))
@@ -149,12 +158,16 @@ public sealed class CmdReferencia : CommandBase
     internal static string FindVertexLabel(ProjectContext ctx, Vec2 p, out string where)
     {
         where = "";
+        // Nomes dos vértices como nas pranchas (numeração própria de cada lote: P-01…).
+        var st = ctx.Settings.Clone();
+        st.Naming.Numbering = GeoPoint.Core.Model.VertexNumbering.Lote;
+        ctx = new ProjectContext(ctx.Project, st);
         foreach (var lot in ProjectContext.SortLots(ctx.Project.ActiveLots))
         {
             try
             {
                 var rep = ctx.Report(lot);
-                var v = rep.Vertices.FirstOrDefault(x => x.Internal.DistanceTo(p) <= 0.005);
+                var v = rep.Vertices.FirstOrDefault(x => x.Internal.DistanceTo(p) <= GeoPoint.Core.Sheets.RefVertex.AnchorTolerance);
                 if (v is not null)
                 {
                     where = $"vértice {v.Name} de {lot.DisplayName}";

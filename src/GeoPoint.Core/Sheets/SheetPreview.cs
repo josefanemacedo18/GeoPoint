@@ -169,13 +169,7 @@ public static class SheetPreview
 
     private static RefCallout RefFor(LotReport r, ProjectContext ctx, ValueFormatter fmt, CrsDef def)
     {
-        var v = r.Vertices[0];
-        if (r.Lot.RefX is double rx && r.Lot.RefY is double ry)
-        {
-            var want = new Vec2(rx, ry);
-            var near = r.Vertices.OrderBy(x => x.Internal.DistanceTo(want)).First();
-            if (near.Internal.DistanceTo(want) <= 0.05) v = near;
-        }
+        var v = RefVertex.Pick(r, ctx) ?? r.Vertices[0];
         return new RefCallout(v.Internal, v.Name, SheetTexts.CalloutLines(ctx.Coords, fmt, def, v.Internal));
     }
 

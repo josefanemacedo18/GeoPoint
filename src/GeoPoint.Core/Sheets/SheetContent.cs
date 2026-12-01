@@ -139,6 +139,8 @@ public sealed class SheetContent
             if (c.Pendencias.Count > before) c.PendenciaLotIds.Add(r.Lot.Id);
         }
         if (!ctx.Coords.HasGeoreference) c.Pendencias.Add("Projeto sem georreferência (use Definir Referência): as coordenadas são locais.");
+        // O ponto da coordenada de referência tem de estar num vértice (senão tudo fica deslocado).
+        if (RefVertex.CheckAnchor(ctx) is { } anchorProblem) c.Pendencias.Add("Referência: " + anchorProblem);
         // Conferência de ida e volta: o texto de cada coordenada (o mesmo na prancha e no memorial) volta ao vértice.
         foreach (var e in CoordRoundTrip.Check(ctx, fmt, tableCrs, reps))
             c.Pendencias.Add("Coordenada: " + e);

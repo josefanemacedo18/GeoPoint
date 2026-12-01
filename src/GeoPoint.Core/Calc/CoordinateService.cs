@@ -53,6 +53,8 @@ public sealed class CoordinateService
     public GeodeticCoord? ToGeodetic(Vec2 internalM)
     {
         if (!_ref.IsSet) return null;
+        // No ponto de referência a coordenada é a digitada, exatamente (sem passar pelo cálculo geocêntrico).
+        if (internalM.DistanceTo(Anchor) < 1e-9) return _origin;
         var enu = ToEnu(internalM);
         return Geocentric.FromEnu(_origin, enu.X, enu.Y, 0, Ellipsoid.GRS80);
     }

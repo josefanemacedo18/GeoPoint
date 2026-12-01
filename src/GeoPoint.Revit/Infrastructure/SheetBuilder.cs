@@ -124,15 +124,8 @@ public sealed class SheetBuilder
     /// <summary>Chamada da coordenada de referência do lote (vértice escolhido ou P-01).</summary>
     public static RefCallout? Callout(LotReport rep, ProjectContext ctx, ValueFormatter fmt, CrsDef def)
     {
-        if (rep.Vertices.Count == 0) return null;
-        var lot = rep.Lot;
-        var v = rep.Vertices[0];
-        if (lot.RefX is double rx && lot.RefY is double ry)
-        {
-            var want = new Vec2(rx, ry);
-            v = rep.Vertices.OrderBy(x => x.Internal.DistanceTo(want)).First();
-            if (v.Internal.DistanceTo(want) > 0.05) v = rep.Vertices[0];
-        }
+        // O escolhido, o vértice da coordenada de referência (o texto digitado sai idêntico) ou o P-01.
+        if (RefVertex.Pick(rep, ctx) is not { } v) return null;
         return new RefCallout(v.Internal, v.Name, SheetTexts.CalloutLines(ctx.Coords, fmt, def, v.Internal));
     }
 

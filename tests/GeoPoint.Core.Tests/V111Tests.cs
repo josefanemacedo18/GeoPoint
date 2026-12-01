@@ -308,4 +308,90 @@ public class V111Tests
         Assert.Equal("Unificação", p.Fases[1].Situacao);
         Assert.Equal("Desdobro", p.Situacao);
     }
+
+    // ---------------------------------------------------------------- 1.11.1: coordenada de referência exata
+
+    public static IEnumerable<object[]> ReferenceCases()
+    {
+        foreach (var mode in new[] { OrientationMode.ProjectTrueNorth, OrientationMode.ViewUp, OrientationMode.EdgeAzimuth })
+            foreach (double rot in new[] { 0.0, 0.3, -1.1 })
+                yield return new object[] { mode, rot };
+    }
+
+    [Theory]
+    [MemberData(nameof(ReferenceCases))]
+    public void ReferenceTypedFromGoogleEarth_AppearsExactly_OnTheSheetCallout(OrientationMode mode, double rot)
+    {
+        // Lote 12 × 30 (desenho); a coordenada copiada do Google Earth foi digitada no vértice (12, 0) – que não é o P-01 do lote.
+        Assert.True(AngleText.TryParseLatLon("6°27'18.69\"S 47°23'37.19\"O", out double lat, out double lon));
+        var a = TestProjects.Rect(0, 0, 12, 30, "01");
+        var p = TestProjects.Project(a);
+        p.Reference.AnchorX = 12; p.Reference.AnchorY = 0;
+        p.Reference.Lat = lat; p.Reference.Lon = lon;
+        p.Reference.Mode = mode; p.Reference.RotationRad = rot;
+        p.Frame = new SharedFrame { AngleRad = rot };
+        foreach (var f in new[] { CoordFormat.GrausMinutosSegundos, CoordFormat.GrausDecimais, CoordFormat.GrausMinutosDecimais })
+        {
+            var ctx = TestProjects.Context(p, s => { s.Format.CoordFormat = f; s.SyncPrimaryWithFormat(); });
+            var fmt = new ValueFormatter(ctx.Settings.Format);
+            var rep = ctx.Report(a);
+            var v = RefVertex.Pick(rep, ctx)!;
+            Assert.Equal(0, v.Internal.DistanceTo(new GeoPoint.Core.Geometry.Vec2(12, 0)), 9);
+            var lines = SheetTexts.CalloutLines(ctx.Coords, fmt, ctx.Settings.DocumentCrs(), v.Internal);
+            int d = GeoText.DefaultDecimals(f);
+            Assert.Equal("Lat: " + GeoText.Lat(lat, f, d), lines[0]);
+            Assert.Equal("Lon: " + GeoText.Lon(lon, f, d), lines[1]);
+            if (f == CoordFormat.GrausMinutosSegundos)
+            {
+                Assert.Equal("Lat: 6°27'18.69\"S", lines[0]);
+                Assert.Equal("Lon: 47°23'37.19\"O", lines[1]);
+            }
+            // A tabela de coordenadas traz o mesmo texto nesse vértice.
+            var table = SheetTable.Coordinates(rep, ctx, fmt, ctx.Settings.DocumentCrs(), new SheetTextStyles());
+            var row = table.Rows.Single(r => r[0] == v.Name);
+            Assert.Equal(lines[0], "Lat: " + row[3]);
+            Assert.Equal(lines[1], "Lon: " + row[4]);
+            Assert.Null(RefVertex.CheckAnchor(ctx));
+        }
+    }
+
+    [Fact]
+    public void ChosenReferenceVertex_StillWins_OverTheAnchor()
+    {
+        var a = TestProjects.Rect(0, 0, 12, 30, "01");
+        var p = TestProjects.Project(a);
+        p.Reference.AnchorX = 12; p.Reference.AnchorY = 0;
+        a.RefX = 12; a.RefY = 30;
+        var ctx = TestProjects.Context(p);
+        var v = RefVertex.Pick(ctx.Report(a), ctx)!;
+        Assert.Equal(0, v.Internal.DistanceTo(new GeoPoint.Core.Geometry.Vec2(12, 30)), 9);
+    }
+
+    [Fact]
+    public void ReferenceOffTheVertices_IsFlaggedBeforeIssuing()
+    {
+        // As linhas foram movidas ~20 m depois de definir a referência (o caso de 0,65" de longitude).
+        var a = TestProjects.Rect(0, 0, 12, 30, "01");
+        var p = TestProjects.Project(a);
+        p.Reference.AnchorX = -19.97; p.Reference.AnchorY = 0;
+        p.Reference.InputText = "6°27'18.69\"S 47°23'37.19\"O";
+        var ctx = TestProjects.Context(p);
+        var msg = RefVertex.CheckAnchor(ctx);
+        Assert.NotNull(msg);
+        Assert.Contains("19.97 m", msg!.Replace(",", "."));
+        var fmt = new ValueFormatter(ctx.Settings.Format);
+        var content = SheetContent.Build(ctx, fmt, new SheetSpec { LotIds = new() { a.Id } }, new[] { a }, ctx.Settings.DocumentCrs());
+        Assert.Contains(content.Pendencias, x => x.StartsWith("Referência:"));
+    }
+
+    [Fact]
+    public void GoogleEarthPlacemarkText_WithLabels_IsAccepted()
+    {
+        Assert.True(AngleText.TryParseLatLon("Latitude: 6°27'18.69\"S\nLongitude: 47°23'37.19\"O", out double la, out double lo));
+        Assert.Equal("6°27'18.69\"S", GeoText.Lat(la, CoordFormat.GrausMinutosSegundos, 2));
+        Assert.Equal("47°23'37.19\"O", GeoText.Lon(lo, CoordFormat.GrausMinutosSegundos, 2));
+        Assert.True(AngleText.TryParseLatLon("Lat: -6.455193 Lon: -47.393664", out la, out lo));
+        Assert.Equal(-6.455193, la, 9);
+        Assert.Equal(-47.393664, lo, 9);
+    }
 }
