@@ -23,6 +23,54 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.11 – coordenadas iguais às do Google Earth, procedimento certo e dados num lugar só
+
+**Coordenadas no formato do Google Earth, iguais em todos os documentos**
+- Os cinco formatos do Google Earth (*Ferramentas › Opções › Mostrar lat/long*), com o exemplo de um ponto:
+
+  | Formato | Exemplo | Casas (padrão do Google Earth) |
+  |---|---|---|
+  | Graus decimais | `-6.455193°` / `-47.393664°` | 6 |
+  | **Graus, minutos, segundos (padrão)** | `6°27'18.69"S` / `47°23'37.19"O` | 2 nos segundos |
+  | Graus, minutos decimais | `6° 27.312'S` / `47° 23.620'O` | 3 nos minutos |
+  | UTM | zona `23 M`, `235247.00 m E`, `9285855.00 m S` | 2 (centímetro) |
+  | MGRS | `23MKN3524785855` | 1 m (fixo) |
+
+- O formato vale para **tudo**: pranchas (tabela, chamadas, grade), memoriais, anuência, planilha, KML e as janelas.
+- **O mesmo texto em toda parte.** Cada vértice é escrito uma vez só, pelo mesmo formatador. O que está na prancha é,
+  caractere por caractere, o que está no memorial, com **ponto decimal**, como o Google Earth mostra. O cartório copia da prancha ou do
+  memorial, cola na busca do Google Earth e cai no mesmo ponto.
+- **Prancha e memorial no mesmo sistema.** A prancha não tem mais um sistema próprio: usa o principal do memorial, que segue o formato
+  (graus → geográficas SIRGAS 2000; UTM/MGRS → UTM SIRGAS 2000).
+- Onde escolher: em **Configurações › Vértices e formatos** (formato, casas decimais e exemplo ao vivo) ou na janela de **Pranchas**
+  (*Coordenadas*). Trocar num lugar troca no outro.
+- **Conferência de ida e volta.** Antes de emitir, o GeoPoint lê de volta o texto de cada coordenada e confirma que ele volta ao
+  vértice, dentro da metade da última casa escrita. Se não voltar, aparece como pendência.
+- **Projeto sem georreferência.** Antes de gerar pranchas, memorial, anuência, planilha ou tabela de coordenadas, o GeoPoint
+  **pergunta**. Sem o ponto de referência, as coordenadas saem locais e o Google Earth não as localiza.
+- Ao atualizar, as configurações passam para *graus, minutos, segundos* com 2 casas, e o sistema principal do memorial vira o
+  geográfico SIRGAS 2000. O UTM continua como coluna extra no memorial.
+
+**Procedimento com o nome certo: desdobro, unificação…**
+- Desmembramento e **desdobro** fazem o mesmo cálculo; remembramento e **unificação** também. Muda o nome nos documentos.
+- Ao registrar a operação, escolha o **Procedimento** (janela do Desmembramento: *Desmembramento/Desdobro*; do Remembramento:
+  *Remembramento/Unificação*). Por padrão vem o da situação da fase.
+- O nome escolhido aparece em tudo: subtítulo da prancha (`DESDOBRO DO LOTE 01`), carimbo (*Procedimento: Desdobro*), transcrição,
+  título e seções do memorial (*ÁREA A DESDOBRAR*, *ÁREA UNIFICADA*), nome do arquivo e histórico do lote.
+- Se a fase estiver com uma situação (ex.: *Desdobro*) e a operação foi registrada com outra (*Desmembramento*), o GeoPoint **avisa**
+  antes de gerar as pranchas ou o memorial. Você escolhe gerar como a operação foi registrada ou mudar a operação para o nome da fase.
+
+**Dados do imóvel e dos lotes sem repetição**
+- **Dados do Imóvel**: dados do imóvel como um todo, informados uma vez só, inclusive **um ou mais proprietários** (botão
+  *+ Proprietário*, cada um com o seu CPF/CNPJ). Nos documentos saem juntos: *Maria da Silva e José da Silva*.
+- **Gerenciar Lotes** ficou só com o que é de cada lote: nome/número, quadra, uso, área do título e observações.
+  Proprietário, matrícula e endereço do imóvel aparecem como informação (*Usa os Dados do Imóvel…*).
+  Só para o lote que é diferente, marque **"Este lote tem dados próprios"** e preencha.
+- A **situação** do processo saiu dos Dados do Imóvel: ela é de **cada fase** (comando *Fases*). Nos projetos antigos, a fase sem
+  situação recebe a que estava nos Dados do Imóvel.
+
+---
+
 ## Novidades da versão 1.10 – o desenho só sai direto quando confere
 
 **Vistas das situações sem pranchas (atualização 1.10)**
@@ -371,9 +419,9 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
    **Importar Pontos** (KML/KMZ, planilha ou coordenadas coladas) e ligue os pontos, ou **Gerar Lote** pelo formato.
    Também é possível usar linhas de um **CAD vinculado/importado** (DWG/DXF) ou um **PDF** importado como base para traçar.
 2. **Reconhecer Lotes** – selecione as linhas e clique dentro de cada lote (ou crie todos de uma vez).
-3. **Dados do Imóvel** – proprietário, CPF/CNPJ, matrícula, município, UF, **CEP**, cartório, RRT/ART e perfil urbanístico.
-   É o **único lugar** desses dados: no *Gerenciar Lotes* os campos vazios usam os dados do imóvel (aparecem em cinza);
-   preencha no lote só o que for diferente (ex.: o proprietário de um lote do desmembramento).
+3. **Dados do Imóvel** – proprietário(s) com CPF/CNPJ, matrícula, município, UF, **CEP**, cartório, RRT/ART e perfil urbanístico.
+   É o **único lugar** desses dados. Os lotes usam esses dados; só o lote diferente recebe os próprios no *Gerenciar Lotes*
+   (opção *Este lote tem dados próprios*).
 4. **Gerenciar Lotes** – nome/número, quadra, uso, **confrontantes** e **testadas**.
 5. **Definir Referência** – coordenada de **um** vértice (Google Maps/Earth, QGIS, GPS ou UTM).
 6. **Vias**, **Construção Existente**, **Anotar Lotes**, **Hachuras**.
@@ -417,7 +465,9 @@ trapézios, quadrilátero pelos 4 lados + ângulo ou diagonal, lote em L, esquin
 Prévia com medidas, área e perímetro; desenha linhas nativas, cadastra e anota.
 
 **Gerenciar Lotes**
-- Dados do lote: os campos **Proprietário, CPF/CNPJ, Endereço e Matrícula** vazios usam os *Dados do Imóvel* (mostrados em cinza).
+- **Identificação do lote**: nome/número, quadra, uso, área do título e observações.
+- **Proprietário, matrícula e endereço**: os dos *Dados do Imóvel*. Marque *Este lote tem dados próprios* só no lote diferente; aí
+  aparecem os proprietários do lote (um ou mais, com CPF/CNPJ), a matrícula e o endereço. Campo vazio = o do imóvel.
 - **Sentido** da descrição e **vértice inicial**.
 - Tabela de divisas: **tipo** do confrontante (*Texto / automático*, *Lote do projeto* ou *Via*), **lado** (automático pela testada
   ou fixo) e **testada**. Lote do projeto e via acompanham desmembramentos e remembramentos.
@@ -427,7 +477,8 @@ Prévia com medidas, área e perímetro; desenha linhas nativas, cadastra e anot
 
 **Fases** – ver acima.
 
-**Dados do Imóvel** – cabeçalho do memorial e do carimbo, **situação** do processo e **perfil urbanístico**.
+**Dados do Imóvel** – cabeçalho do memorial e do carimbo: proprietários (um ou mais), matrícula, endereço, cartório,
+**perfil urbanístico** etc. A **situação** do processo é de cada fase (comando *Fases*).
 
 ### Painel Georreferência
 
@@ -637,10 +688,11 @@ As edificações aparecem no **memorial** (seção *ÁREA EDIFICADA* com as dist
 - **modelo de prancha** escolhido na janela (botão *Modelos…* abre a biblioteca, ver abaixo);
 - **mapa**: a vista é recortada exatamente na área do mapa do modelo, na **escala que melhor cabe** (a menor da lista do modelo em que o
   desenho cabe com folga para os textos) ou numa escala fixa; **grade de coordenadas** (linhas de fundo atrás do desenho) com os valores
-  nas quatro bordas (graus/minutos/segundos ou `E 235.140`, `N 9.299.300`); **norte** no canto. A grade passa por fora da tabela, do norte
+  nas quatro bordas (`6°27'00"S` ou `E 235140`, `N 9299300`); **norte** no canto. A grade passa por fora da tabela, do norte
   e dos textos;
-- **coordenadas da prancha** escolhidas na janela: **Geográficas (latitude/longitude) – SIRGAS 2000** (padrão), UTM – SIRGAS 2000 ou o
-  primeiro sistema do memorial – na grade, na tabela, nas chamadas e no carimbo;
+- **coordenadas** no formato do Google Earth escolhido na janela (o mesmo das Configurações e do memorial): graus decimais,
+  **graus/minutos/segundos** (padrão), graus/minutos decimais, UTM ou MGRS, em SIRGAS 2000. Valem para a grade, a tabela, as chamadas
+  e o carimbo, com o **mesmo texto** do memorial;
 - **tabela de coordenadas** (prancha de um lote: vértice, azimute, distância e as duas coordenadas, com o sistema geodésico e o EPSG) ou
   **quadro de áreas** (prancha com vários lotes) **dentro do mapa, num canto livre** – o desenho se desloca para não encostar nela;
 - **coordenada do ponto de referência de cada lote** no mapa (todas as pranchas). Nas pranchas de um lote você escolhe o vértice na
@@ -703,8 +755,8 @@ vista e conferência dos pontos importados.
 ### Painel GeoPoint
 
 **Configurações** – tolerâncias, numeração dos vértices, casas decimais, modelo e frases do memorial, responsável técnico,
-sistemas de coordenadas do memorial, anotações, vias, KML e perfis urbanísticos. (As coordenadas das pranchas são escolhidas na janela
-de Pranchas.)
+**formato das coordenadas (Google Earth)**, sistemas de coordenadas do memorial, anotações, vias, KML e perfis urbanísticos. O formato
+e o sistema principal são os mesmos para pranchas e memoriais.
 
 **Ajuda** – fluxo, **manual**, **Restaurar uma cópia de segurança** (antes de cada operação que altera o projeto – reconhecer,
 gerenciar, fases, desmembramento, remembramento, vias, construção existente, hachuras, memorial, pranchas… – o GeoPoint guarda uma

@@ -76,8 +76,8 @@
                 <StackPanel>
                     <GroupBox Header="Coordenadas">
                         <StackPanel>
-                            <Label Content="Na descrição perimétrica (texto corrido):"/>
-                            <ComboBox x:Name="PrimaryCrs"/>
+                            <Label Content="Na descrição perimétrica (texto corrido) – o mesmo das pranchas:"/>
+                            <ComboBox x:Name="PrimaryCrs" ToolTip="Sistema principal: é o mesmo das pranchas. O formato do texto (graus, minutos, segundos; UTM; MGRS…) é o do Google Earth, escolhido em Configurações › Vértices e formatos ou na janela de Pranchas."/>
                             <Label Content="Nos quadros (até 3 sistemas):"/>
                             <ItemsControl x:Name="TableCrs">
                                 <ItemsControl.ItemTemplate>

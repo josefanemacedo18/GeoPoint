@@ -158,10 +158,14 @@ public partial class ReferenceWindow : Window
         var zone = Core.Geodesy.UtmZone.FromLonLat(g.LonDeg, g.LatDeg);
         var tm = zone.Projection(Ellipsoid.GRS80);
         var p = tm.Forward(g.LatDeg, g.LonDeg);
+        // Os cinco formatos do Google Earth (SIRGAS 2000), para conferir com o ponto no Google Earth.
+        const CoordFormat gms = CoordFormat.GrausMinutosSegundos, gd = CoordFormat.GrausDecimais, gmd = CoordFormat.GrausMinutosDecimais;
         Preview.Text =
-            $"SIRGAS 2000:  {AngleText.FormatDms(g.LatDeg, 4, AngleKind.Latitude)}   {AngleText.FormatDms(g.LonDeg, 4, AngleKind.Longitude)}\n" +
-            $"Decimal:      {AngleText.FormatNumber(g.LatDeg, 8, false)}   {AngleText.FormatNumber(g.LonDeg, 8, false)}\n" +
-            $"UTM {zone.Number}{Core.Geodesy.UtmZone.LatitudeBand(g.LatDeg)}:      E {AngleText.FormatNumber(p.E, 3)}   N {AngleText.FormatNumber(p.N, 3)}\n" +
+            $"Graus, min., seg.:  {GeoText.Lat(g.LatDeg, gms, 2)}   {GeoText.Lon(g.LonDeg, gms, 2)}\n" +
+            $"Graus decimais:     {GeoText.Lat(g.LatDeg, gd, 6)}   {GeoText.Lon(g.LonDeg, gd, 6)}\n" +
+            $"Graus, min. dec.:   {GeoText.Lat(g.LatDeg, gmd, 3)}   {GeoText.Lon(g.LonDeg, gmd, 3)}\n" +
+            $"UTM {GeoText.UtmZone(zone.Number, g.LatDeg)}:          {GeoText.UtmEast(p.E, 2)}   {GeoText.UtmNorth(p.N, zone.South, 2)}\n" +
+            $"MGRS:               {GeoText.Mgrs(zone.Number, g.LatDeg, p.E, p.N)}\n" +
             $"Convergência meridiana: {AngleText.FormatDms(p.ConvergenceDeg, 2)}   Fator de escala: {p.Scale:0.0000000}";
     }
 

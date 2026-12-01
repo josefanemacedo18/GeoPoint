@@ -30,6 +30,9 @@ public partial class SubdivisionWindow : Window
         ResultUse.SelectedValue = LotUse.Lote;
         foreach (var r in _all) r.Selected = preselect.Contains(r.Lot.Id);
         Grid.ItemsSource = _all;
+        // Procedimento: o da situação da fase (Unificação) ou Remembramento.
+        ProcBox.ItemsSource = ProcedureNames.For(OperationType.Remembramento);
+        ProcBox.SelectedItem = ProcedureNames.Resolve(OperationType.Remembramento, project.Situacao);
         Loaded += (_, _) => Validate();
     }
 
@@ -41,6 +44,8 @@ public partial class SubdivisionWindow : Window
     public string ResultMatriculaText => ResultMatricula.Text.Trim();
     public string ResultOwnerText => ResultOwner.Text.Trim();
     public bool SheetsValue => Sheets.IsChecked == true;
+    /// <summary>Remembramento ou Unificação.</summary>
+    public string ProcedimentoValue => ProcBox.SelectedItem as string ?? ProcedureNames.Default(OperationType.Remembramento);
     public string NotesText => Notes.Text.Trim();
 
     private static double SafeArea(LotRecord l) { try { return l.ToRegion().Area; } catch { return 0; } }

@@ -29,6 +29,11 @@
                     <TextBlock x:Name="Check" TextWrapping="Wrap"/>
                 </GroupBox>
                 <StackPanel DockPanel.Dock="Bottom">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <Label Content="Procedimento:"/>
+                        <ComboBox x:Name="ProcBox" Width="150"
+                                  ToolTip="Remembramento ou unificação: o cálculo é o mesmo; muda o nome na prancha, no carimbo e no memorial."/>
+                    </StackPanel>
                     <GroupBox Header="Lote resultante">
                         <Grid>
                             <Grid.ColumnDefinitions>

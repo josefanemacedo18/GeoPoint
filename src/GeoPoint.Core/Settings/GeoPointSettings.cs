@@ -109,14 +109,48 @@ public sealed class FormatSettings
     /// <summary>Usar "O" (oeste) em vez de "W".</summary>
     public bool WestAsO { get; set; } = true;
     public ZoneLabelStyle ZoneStyle { get; set; } = ZoneLabelStyle.FusoHemisferio;
-    /// <summary>Latitude/longitude em graus decimais em vez de GMS.</summary>
+    /// <summary>Obsoleto (até a 1.10): substituído por <see cref="CoordFormat"/>.</summary>
     public bool GeoDecimalDegrees { get; set; }
+    /// <summary>
+    /// Formato das coordenadas em tudo (pranchas, memoriais, planilhas, KML e janelas), igual ao do Google Earth.
+    /// Graus/minutos/segundos e as outras formas geográficas usam o sistema geográfico; UTM e MGRS, o UTM.
+    /// </summary>
+    public GeoPoint.Core.Geodesy.CoordFormat CoordFormat { get; set; } = GeoPoint.Core.Geodesy.CoordFormat.GrausMinutosSegundos;
+    /// <summary>Casas decimais dos graus (graus decimais).</summary>
+    public int GdDecimals { get; set; } = 6;
+    /// <summary>Casas decimais dos segundos (graus, minutos, segundos).</summary>
+    public int GmsDecimals { get; set; } = 2;
+    /// <summary>Casas decimais dos minutos (graus, minutos decimais).</summary>
+    public int GmdDecimals { get; set; } = 3;
+    /// <summary>Casas decimais do este e do norte UTM (em metros).</summary>
+    public int UtmDecimals { get; set; } = 2;
+
+    /// <summary>Casas decimais do formato.</summary>
+    public int DecimalsOf(GeoPoint.Core.Geodesy.CoordFormat f) => f switch
+    {
+        GeoPoint.Core.Geodesy.CoordFormat.GrausDecimais => GdDecimals,
+        GeoPoint.Core.Geodesy.CoordFormat.GrausMinutosDecimais => GmdDecimals,
+        GeoPoint.Core.Geodesy.CoordFormat.Utm => UtmDecimals,
+        GeoPoint.Core.Geodesy.CoordFormat.Mgrs => 0,
+        _ => GmsDecimals,
+    };
+
+    public void SetDecimals(GeoPoint.Core.Geodesy.CoordFormat f, int d)
+    {
+        switch (f)
+        {
+            case GeoPoint.Core.Geodesy.CoordFormat.GrausDecimais: GdDecimals = d; break;
+            case GeoPoint.Core.Geodesy.CoordFormat.GrausMinutosDecimais: GmdDecimals = d; break;
+            case GeoPoint.Core.Geodesy.CoordFormat.Utm: UtmDecimals = d; break;
+            case GeoPoint.Core.Geodesy.CoordFormat.GrausMinutosSegundos: GmsDecimals = d; break;
+        }
+    }
 }
 
 public sealed class MemorialSettings
 {
     /// <summary>Sistemas de coordenadas mostrados no memorial (o primeiro é o principal).</summary>
-    public List<CrsDef> CoordinateSystems { get; set; } = new() { CrsDef.Utm(), CrsDef.Geographic() };
+    public List<CrsDef> CoordinateSystems { get; set; } = new() { CrsDef.Geographic(), CrsDef.Utm() };
     public AzimuthType AzimuthType { get; set; } = AzimuthType.TrueLocal;
     public DistanceType DistanceType { get; set; } = DistanceType.Horizontal;
     public AreaType AreaType { get; set; } = AreaType.Local;
@@ -248,7 +282,7 @@ public sealed class ReadingSettings
 
 public sealed class GeoPointSettings
 {
-    public int Version { get; set; } = 4;
+    public int Version { get; set; } = 5;
     public RecognitionSettings Recognition { get; set; } = new();
     public NamingSettings Naming { get; set; } = new();
     public FormatSettings Format { get; set; } = new();
@@ -271,13 +305,38 @@ public sealed class GeoPointSettings
 
     public GeoPointSettings Clone() => SettingsStore.Deserialize(SettingsStore.Serialize(this)) ?? new GeoPointSettings();
 
-    /// <summary>Sistema de coordenadas das pranchas (escolhido na janela de Pranchas; padrão: geográficas SIRGAS 2000).</summary>
-    public CrsDef SheetCrs() => Sheets.SistemaCoordenadas switch
+    /// <summary>
+    /// Sistema das coordenadas de todos os documentos (prancha, memorial, anuência, planilha): o principal do memorial, que segue o
+    /// formato escolhido (<see cref="FormatSettings.CoordFormat"/>). Prancha e memorial usam o mesmo – o texto de cada vértice é igual.
+    /// </summary>
+    public CrsDef DocumentCrs() => Memorial.CoordinateSystems.FirstOrDefault() ?? (GeoText.IsGeographic(Format.CoordFormat) ? CrsDef.Geographic() : CrsDef.Utm());
+
+    /// <summary>Sistema das coordenadas das pranchas: o mesmo dos memoriais.</summary>
+    public CrsDef SheetCrs() => DocumentCrs();
+
+    /// <summary>
+    /// Põe como sistema principal o do formato escolhido: geográficas SIRGAS 2000 (graus decimais, GMS, GMD) ou UTM SIRGAS 2000
+    /// (UTM, MGRS). Os demais sistemas do memorial continuam como colunas extras.
+    /// </summary>
+    public void SyncPrimaryWithFormat()
     {
-        SheetCoordSystem.UtmSirgas => CrsDef.Utm(),
-        SheetCoordSystem.Memorial => Memorial.CoordinateSystems.FirstOrDefault() ?? CrsDef.Utm(),
-        _ => CrsDef.Geographic(),
-    };
+        var list = Memorial.CoordinateSystems;
+        var want = GeoText.IsGeographic(Format.CoordFormat) ? CrsKind.Geographic : CrsKind.Utm;
+        if (list.Count > 0 && list[0].Kind == want && list[0].Datum == DatumId.Sirgas2000) return;
+        int i = list.FindIndex(d => d.Kind == want && d.Datum == DatumId.Sirgas2000);
+        var def = i >= 0 ? list[i] : want == CrsKind.Geographic ? CrsDef.Geographic() : CrsDef.Utm();
+        if (i >= 0) list.RemoveAt(i);
+        list.Insert(0, def);
+    }
+
+    /// <summary>Formato que acompanha um sistema principal escolhido no memorial (geográficas ou UTM SIRGAS 2000).</summary>
+    public void SyncFormatWithPrimary()
+    {
+        var p = Memorial.CoordinateSystems.FirstOrDefault();
+        if (p is null || p.Datum != DatumId.Sirgas2000) return;
+        if (p.Kind == CrsKind.Geographic && !GeoText.IsGeographic(Format.CoordFormat)) Format.CoordFormat = CoordFormat.GrausMinutosSegundos;
+        else if (p.Kind == CrsKind.Utm && GeoText.IsGeographic(Format.CoordFormat)) Format.CoordFormat = CoordFormat.Utm;
+    }
 }
 
 public static class JsonOptions
@@ -395,6 +454,16 @@ public static class SettingsStore
             if (Math.Abs(s.Kml.FillOpacity - 0.35) < 1e-9) s.Kml.FillOpacity = 0.45;
             s.Version = 4;
         }
+        s.Memorial.CoordinateSystems ??= new();
+        // Versão 5: formatos do Google Earth (padrão graus, minutos, segundos com 2 casas) em todos os documentos; o sistema
+        // principal do memorial (o mesmo da prancha) segue o formato.
+        if (s.Version < 5)
+        {
+            s.Format.CoordFormat = CoordFormat.GrausMinutosSegundos;
+            s.Format.GdDecimals = 6; s.Format.GmsDecimals = 2; s.Format.GmdDecimals = 3; s.Format.UtmDecimals = 2;
+            s.SyncPrimaryWithFormat();
+            s.Version = 5;
+        }
         s.Annotation.DotMm = Math.Clamp(s.Annotation.DotMm, 0.2, 10);
         s.RuleProfiles ??= RuleProfile.Defaults();
         if (s.RuleProfiles.Count == 0) s.RuleProfiles = RuleProfile.Defaults();
@@ -412,6 +481,10 @@ public static class SettingsStore
         s.Format.AreaDecimals = Math.Clamp(s.Format.AreaDecimals, 0, 6);
         s.Format.PlaneCoordDecimals = Math.Clamp(s.Format.PlaneCoordDecimals, 0, 6);
         s.Format.GeoSecondsDecimals = Math.Clamp(s.Format.GeoSecondsDecimals, 0, 6);
+        s.Format.GdDecimals = Math.Clamp(s.Format.GdDecimals, 0, 9);
+        s.Format.GmsDecimals = Math.Clamp(s.Format.GmsDecimals, 0, 5);
+        s.Format.GmdDecimals = Math.Clamp(s.Format.GmdDecimals, 0, 7);
+        s.Format.UtmDecimals = Math.Clamp(s.Format.UtmDecimals, 0, 4);
         s.Format.AzimuthSecondsDecimals = Math.Clamp(s.Format.AzimuthSecondsDecimals, 0, 4);
         s.Format.HectareDecimals = Math.Clamp(s.Format.HectareDecimals, 0, 8);
         s.Annotation.TextSizeMm = Math.Clamp(s.Annotation.TextSizeMm, 0.5, 20);

@@ -127,7 +127,7 @@ public sealed class AnuenciaGenerator
                     var c = _ctx.Coords.ToCrs(v.Internal, def);
                     if (c is null) return "–";
                     var (a, b) = _fmt.Columns(c.Value, def);
-                    return $"{v.Name}: {a}; {b}";
+                    return b.Length == 0 ? $"{v.Name}: {a}" : $"{v.Name}: {a}; {b}";
                 }
                 rows.Add(new List<CellSpec>
                 {

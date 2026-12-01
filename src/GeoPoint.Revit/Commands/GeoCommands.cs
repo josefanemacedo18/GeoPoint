@@ -135,8 +135,9 @@ public sealed class CmdReferencia : CommandBase
 
         var ctx2 = s.NewContext();
         var utm = ctx2.Coords.ToCrs(a, CrsDef.Utm());
-        string utmText = utm is { } u ? $"UTM {u.ZoneLabel}: E {AngleText.FormatNumber(u.East, 3)} m, N {AngleText.FormatNumber(u.North, 3)} m" : "";
-        string done = $"Ponto {(string.IsNullOrWhiteSpace(label) ? "" : label + " ")}definido em {AngleText.FormatDms(r.Lat, 4, AngleKind.Latitude)}, {AngleText.FormatDms(r.Lon, 4, AngleKind.Longitude)}.\n{utmText}{extra}\n\n" +
+        var gfmt = new GeoPoint.Core.Memorial.ValueFormatter(s.Settings.Format);
+        string utmText = utm is { } u ? $"UTM {gfmt.UtmZoneLabel(u)}: {gfmt.UtmEast(u)}, {gfmt.UtmNorth(u)}" : "";
+        string done = $"Ponto {(string.IsNullOrWhiteSpace(label) ? "" : label + " ")}definido em {gfmt.Lat(r.Lat)}, {gfmt.Lon(r.Lon)}.\n{utmText}{extra}\n\n" +
                       "Todas as coordenadas dos lotes passam a ser calculadas a partir deste ponto.";
         if (s.Project.ActiveLots.Any() && Ui.Confirm("Referência definida", done + "\n\nDeseja abrir os lotes no Google Earth agora para conferir sobre a imagem de satélite?",
                 "Conferir no Google Earth (KMZ)", "Não"))
@@ -380,6 +381,7 @@ public sealed class CmdImportarKml : CommandBase
             if (parsed.Warnings.Count > 0) Logger.Info("Importar coordenadas: " + string.Join(" | ", parsed.Warnings));
         }
 
+        KmlRow.Formatter = new GeoPoint.Core.Memorial.ValueFormatter(s.Settings.Format);
         var w = new ImportKmlWindow(System.IO.Path.GetFileName(path), pts, s.Project.Reference.IsSet);
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
         var chosen = w.Selected;

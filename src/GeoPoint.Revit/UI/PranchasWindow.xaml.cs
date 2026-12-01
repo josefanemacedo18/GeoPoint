@@ -72,14 +72,15 @@ public partial class PranchasWindow : Window
     private bool _loading = true;
     private readonly SheetSettings _st;
 
-    private readonly Func<SheetSpec, SheetTemplate, int, GeoPoint.Core.Settings.SheetCoordSystem, SheetComposition?>? _preview;
+    private readonly Func<SheetSpec, SheetTemplate, int, GeoPoint.Core.Geodesy.CoordFormat, SheetComposition?>? _preview;
     /// <summary>Abre a janela das imagens de satélite (proporção do espaço do modelo) e devolve o novo resumo; null = nada mudou.</summary>
     private readonly Func<Window, double, SheetSpec?, string?>? _manageImages;
 
     public PranchasWindow(ParcelProject project, SheetSettings st, IEnumerable<LotRow> rows, OperationRecord? preselect, PranchasState state,
         Func<SheetSpec, List<IdText>> refOptions, Func<SheetSpec, (bool exists, bool edited)> existing,
-        Func<SheetSpec, SheetTemplate, int, GeoPoint.Core.Settings.SheetCoordSystem, SheetComposition?>? preview = null,
-        Func<Window, double, SheetSpec?, string?>? manageImages = null, string imagesSummary = "")
+        Func<SheetSpec, SheetTemplate, int, GeoPoint.Core.Geodesy.CoordFormat, SheetComposition?>? preview = null,
+        Func<Window, double, SheetSpec?, string?>? manageImages = null, string imagesSummary = "",
+        GeoPoint.Core.Geodesy.CoordFormat coordFormat = GeoPoint.Core.Geodesy.CoordFormat.GrausMinutosSegundos)
     {
         InitializeComponent();
         _preview = preview;
@@ -114,7 +115,7 @@ public partial class PranchasWindow : Window
         ModoVistas.IsChecked = !st.ComPranchas;
         _st = st;
         LoadTemplates(st.Template, st.Orientation == 1 ? SheetOrientation.Paisagem : SheetOrientation.Retrato);
-        Coords.SelectedIndex = (int)st.SistemaCoordenadas;
+        Coords.SelectedIndex = (int)coordFormat;
         Prefix.Text = st.NumberPrefix;
         ImageInfo.Text = imagesSummary;
         SheetPreview.CroquiClicked += (_, _) => Images_Click(this, new RoutedEventArgs());
@@ -130,6 +131,8 @@ public partial class PranchasWindow : Window
     public PranchasAction Action { get; private set; }
     /// <summary>Só as vistas de cada situação, sem pranchas.</summary>
     public bool ViewsOnly => ModoVistas.IsChecked == true;
+    /// <summary>Formato das coordenadas escolhido (vale para pranchas e memoriais).</summary>
+    public GeoPoint.Core.Geodesy.CoordFormat CoordFormat => (GeoPoint.Core.Geodesy.CoordFormat)Math.Max(0, Coords.SelectedIndex);
     public OperationRecord? Operation => (Source.SelectedItem as SourceChoice)?.Operation;
     public List<LotRecord> SelectedLots => _rows.Where(r => r.Selected).Select(r => r.Lot).ToList();
     public List<SheetSpec> Specs { get; private set; } = new();
@@ -152,7 +155,6 @@ public partial class PranchasWindow : Window
         if (SelectedTemplate is { } t) { st.Template = t.Name; st.Orientation = t.Orientation == SheetOrientation.Paisagem ? 1 : 0; }
         st.AutoScale = Scale.SelectedIndex <= 0;
         if (!st.AutoScale && SelectedTemplate is { } t2) st.Scale = t2.ScaleList[Math.Min(Scale.SelectedIndex - 1, t2.ScaleList.Count - 1)];
-        st.SistemaCoordenadas = (GeoPoint.Core.Settings.SheetCoordSystem)Math.Max(0, Coords.SelectedIndex);
         st.NumberPrefix = Prefix.Text.Trim();
     }
 
@@ -233,7 +235,7 @@ public partial class PranchasWindow : Window
         try
         {
             int scale = Scale.SelectedIndex > 0 ? tpl.ScaleList[Math.Min(Scale.SelectedIndex - 1, tpl.ScaleList.Count - 1)] : 0;
-            var comp = _preview(row.Spec, tpl, scale, (GeoPoint.Core.Settings.SheetCoordSystem)Math.Max(0, Coords.SelectedIndex));
+            var comp = _preview(row.Spec, tpl, scale, (GeoPoint.Core.Geodesy.CoordFormat)Math.Max(0, Coords.SelectedIndex));
             if (comp is null) return;
             var cq = CroquiProvider?.Invoke(row.Spec);
             SheetPreview.Croqui = cq?.Img;

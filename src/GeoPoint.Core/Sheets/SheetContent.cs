@@ -66,7 +66,7 @@ public sealed class SheetContent
         }
 
         string procedimento = op is null ? (string.IsNullOrWhiteSpace(p.Situacao) ? info.Situacao : p.Situacao)
-            : op.Type switch { OperationType.Desmembramento => "Desmembramento", OperationType.Remembramento => "Remembramento", _ => "Parcelamento" };
+            : op.Nome;
         c.Registro.Add(new("Procedimento", procedimento));
         string transcricao = Transcricao(p, op, info);
         if (transcricao.Length > 0) c.Registro.Add(new("Transcrição", transcricao));
@@ -139,6 +139,9 @@ public sealed class SheetContent
             if (c.Pendencias.Count > before) c.PendenciaLotIds.Add(r.Lot.Id);
         }
         if (!ctx.Coords.HasGeoreference) c.Pendencias.Add("Projeto sem georreferência (use Definir Referência): as coordenadas são locais.");
+        // Conferência de ida e volta: o texto de cada coordenada (o mesmo na prancha e no memorial) volta ao vértice.
+        foreach (var e in CoordRoundTrip.Check(ctx, fmt, tableCrs, reps))
+            c.Pendencias.Add("Coordenada: " + e);
         return c;
     }
 
@@ -251,14 +254,14 @@ public sealed class SheetContent
                 string what = mats.Count == parents.Count && mats.Count > 0
                     ? "das matrículas " + Join(mats.Select(m => "nº " + m).ToList())
                     : Join(parents.Select(l => l.DisplayName).ToList());
-                return $"UNIFICAÇÃO DOS LOTES {what}, COM CONSTITUIÇÃO DE {tipo} RESULTANTE DO REMEMBRAMENTO.".ToUpperInvariant();
+                return $"UNIFICAÇÃO DOS LOTES {what}, COM CONSTITUIÇÃO DE {tipo} RESULTANTE {ProcedureNames.WithArticle(op.Nome)}.".ToUpperInvariant();
             }
             case OperationType.Desmembramento:
             {
                 var parent = parents.FirstOrDefault();
                 if (parent is null) return "";
                 string m = Mat(parent).Length > 0 ? $"DA MATRÍCULA Nº {Mat(parent)}" : parent.DisplayName.ToUpperInvariant();
-                return $"DESMEMBRAMENTO DO {tipo.ToUpperInvariant()} {m} EM {children.Count} LOTES ({Join(children.Select(l => l.DisplayName).ToList()).ToUpperInvariant()}).";
+                return $"{op.Nome.ToUpperInvariant()} DO {tipo.ToUpperInvariant()} {m} EM {children.Count} LOTES ({Join(children.Select(l => l.DisplayName).ToList()).ToUpperInvariant()}).";
             }
             default:
                 return $"PARCELAMENTO EM {children.Count} LOTES.";

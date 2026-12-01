@@ -10,7 +10,7 @@ namespace GeoPoint.Core.Sheets;
 public sealed class SheetTable
 {
     public List<string> TitleLines { get; } = new();
-    public string[] Header { get; init; } = Array.Empty<string>();
+    public string[] Header { get; set; } = Array.Empty<string>();
     public List<string[]> Rows { get; } = new();
     public HashSet<int> BoldRows { get; } = new();
     public double TextMm { get; set; }
@@ -69,7 +69,7 @@ public sealed class SheetTable
             var z = ctx.Coords.ResolveZone(def);
             string proj = def.Kind switch
             {
-                CrsKind.Utm => $"PROJEÇÃO UTM – FUSO {z.Number}{(z.South ? "S" : "N")}",
+                CrsKind.Utm => $"PROJEÇÃO UTM – ZONA {z.Number} {UtmZone.LatitudeBand(ctx.Coords.Origin.LatDeg)} – HEMISFÉRIO {(z.South ? "SUL" : "NORTE")}",
                 CrsKind.Geographic => "COORDENADAS GEOGRÁFICAS",
                 CrsKind.LocalTopographic => "PLANO TOPOGRÁFICO LOCAL",
                 CrsKind.CustomTm => "PROJEÇÃO " + def.CustomName,
@@ -87,6 +87,12 @@ public sealed class SheetTable
             var (a, b) = c is { } cc ? fmt.Columns(cc, ctx.Coords.HasGeoreference ? def : CrsDef.ProjectLocalDef()) : ("–", "–");
             string dist = s.IsArc ? $"{fmt.DistanceValue(s.LengthHorizontal)} (R={fmt.DistanceValue(s.Radius ?? 0)})" : fmt.DistanceValue(s.LengthHorizontal);
             t.Rows.Add(new[] { v.Name, fmt.Angle(s.AzimuthTrue), dist, a, b });
+        }
+        // MGRS: uma coluna de coordenada só.
+        if (tb.Length == 0 && def.Kind == CrsKind.Utm && ctx.Coords.HasGeoreference)
+        {
+            t.Header = t.Header.Take(4).ToArray();
+            for (int i = 0; i < t.Rows.Count; i++) t.Rows[i] = t.Rows[i].Take(4).ToArray();
         }
         return t.Measure();
     }

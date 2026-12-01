@@ -106,7 +106,7 @@ public partial class MemorialWindow : Window
 
     private void Info_Click(object sender, RoutedEventArgs e)
     {
-        var w = new ProjectInfoWindow(_project.Info, _settings) { Owner = this };
+        var w = new ProjectInfoWindow(_project.Info, _settings, _project.Situacao) { Owner = this };
         if (w.ShowDialog() == true) InfoChanged = true;
     }
 
@@ -152,6 +152,8 @@ public partial class MemorialWindow : Window
             if (c.Key != primary.Key) list.Add(c.Def.Clone());
         var m = _settings.Memorial;
         m.CoordinateSystems = list;
+        // O formato acompanha o sistema principal (geográficas → graus/min/seg; UTM → UTM): prancha e memorial iguais.
+        _settings.SyncFormatWithPrimary();
         // A tabela usa a lista inteira; quando o principal não foi marcado nos quadros, ele entra mesmo assim.
         _settings.Format.AngleStyle = (AngleStyle)Math.Max(0, AngleStyleBox.SelectedIndex);
         m.AzimuthType = (AzimuthType)Math.Max(0, AzTypeBox.SelectedIndex);

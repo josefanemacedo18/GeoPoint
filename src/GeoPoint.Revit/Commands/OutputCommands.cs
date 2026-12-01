@@ -184,6 +184,7 @@ public sealed class CmdTabelaCoordenadas : CommandBase
             PickerRows.Build(s, false), opts, "Criar tabelas");
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
         double size = Math.Clamp(w.Number("size"), 0.5, 20);
+        if (!GeorefGuard.Confirm(s, "A tabela de coordenadas")) return Result.Cancelled;
         var ctx = s.NewContext();
         View? last = null;
         using (var t = new Transaction(s.Doc, "GeoPoint: tabela de coordenadas"))

@@ -368,10 +368,8 @@ public sealed class CmdDadosImovel : CommandBase
 
     protected override Result Run(GpSession s)
     {
-        if (!string.IsNullOrWhiteSpace(s.Project.Fase.Situacao)) s.Project.Info.Situacao = s.Project.Fase.Situacao;
-        var w = new ProjectInfoWindow(s.Project.Info, s.Settings);
+        var w = new ProjectInfoWindow(s.Project.Info, s.Settings, s.Project.Situacao);
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
-        s.Project.Fase.Situacao = s.Project.Info.Situacao;
         s.SaveProject("GeoPoint: dados do imóvel");
         return Result.Succeeded;
     }

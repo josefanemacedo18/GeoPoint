@@ -124,6 +124,11 @@
                     <GroupBox Header="Lotes resultantes">
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
+                                <Label Content="Procedimento:"/>
+                                <ComboBox x:Name="ProcBox" Width="150"
+                                          ToolTip="Desmembramento ou desdobro: o cálculo é o mesmo; muda o nome na prancha, no carimbo e no memorial."/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
                                 <Label Content="Quadra:"/>
                                 <TextBox x:Name="Quadra" Width="70"/>
                                 <Label Content="  Numeração inicial:"/>

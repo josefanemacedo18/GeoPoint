@@ -354,8 +354,8 @@ public class SheetV15PreviewTests
         Assert.Equal(20, MapGrid.NiceStep(18, false));
         Assert.Equal(50, MapGrid.NiceStep(44, false));
         Assert.Equal(10.0 / 3600, MapGrid.NiceStep(9.0 / 3600, true), 9);
-        Assert.Equal("E 235.140", MapGrid.Label(235140, true, false));
-        Assert.Equal("6°20'00\" S", MapGrid.Label(-6.3333333333, false, true));
+        Assert.Equal("E 235140", MapGrid.Label(235140, true, false));
+        Assert.Equal("6°20'00\"S", MapGrid.Label(-6.3333333333, false, true));
         var bar = ScaleBar.Build(500, 40);
         Assert.Equal(20, bar.TotalM);
         Assert.Equal(40, bar.LengthMm, 6);

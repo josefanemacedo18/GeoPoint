@@ -100,13 +100,13 @@ public static class MapGrid
         return bestM;
     }
 
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     public static string Label(double v, bool isA, bool geographic, bool westAsO = true)
     {
         if (!geographic)
         {
-            string num = Math.Abs(v - Math.Round(v)) < 1e-6 ? v.ToString("#,##0", PtBr) : v.ToString("#,##0.0", PtBr);
+            // Como o Google Earth: ponto decimal, sem separador de milhar.
+            string num = Math.Abs(v - Math.Round(v)) < 1e-6 ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
             return (isA ? "E " : "N ") + num;
         }
         // A = longitude, B = latitude (graus).
@@ -117,9 +117,10 @@ public static class MapGrid
         double s = (mf - m) * 60;
         if (s > 59.95) { s = 0; m++; }
         if (m >= 60) { m = 0; d++; }
-        string sec = Math.Abs(s - Math.Round(s)) < 0.05 ? Math.Round(s).ToString("00", PtBr) : s.ToString("00.0", PtBr);
+        string sec = Math.Abs(s - Math.Round(s)) < 0.05 ? Math.Round(s).ToString("00", CultureInfo.InvariantCulture) : s.ToString("00.0", CultureInfo.InvariantCulture);
         string hemi = isA ? (v < 0 ? (westAsO ? "O" : "W") : "E") : (v < 0 ? "S" : "N");
-        return $"{d}°{m:00}'{sec}\" {hemi}";
+        // Como o Google Earth: 6°27'00"S (ponto decimal, hemisfério colado).
+        return $"{d}°{m:00}'{sec}\"{hemi}";
     }
 }
 
@@ -263,7 +264,8 @@ public static class SheetTexts
         {
             CrsKind.Geographic => new List<string> { "Lat: " + fmt.Lat(cc.Lat), "Lon: " + fmt.Lon(cc.Lon) },
             CrsKind.LocalTopographic => new List<string> { $"X = {fmt.Plane(cc.East)} m", $"Y = {fmt.Plane(cc.North)} m" },
-            CrsKind.Utm => new List<string> { $"{fmt.Plane(cc.East)} m E", $"{fmt.Plane(cc.North)} m {(coords.ResolveZone(def).South ? "S" : "N")}" },
+            CrsKind.Utm when fmt.UseMgrs => new List<string> { "MGRS:", fmt.Mgrs(cc) },
+            CrsKind.Utm => new List<string> { fmt.UtmEast(cc), fmt.UtmNorth(cc) },
             _ => new List<string> { $"{fmt.Plane(cc.East)} m E", $"{fmt.Plane(cc.North)} m N" },
         };
     }
@@ -292,7 +294,7 @@ public static class SheetTexts
             case CrsKind.Utm:
             {
                 var z = coords.ResolveZone(def);
-                res.Add($"PROJEÇÃO UTM – FUSO {z.Number}{(z.South ? "S" : "N")}");
+                res.Add($"PROJEÇÃO UTM – ZONA {z.Number} {UtmZone.LatitudeBand(coords.Origin.LatDeg)} ({(z.South ? "SUL" : "NORTE")})");
                 res.Add($"MC {ValueFormatter.CentralMeridianText(z.CentralMeridianDeg)}");
                 var e = Epsg(def, z);
                 if (e.Length > 0) res.Add(e);

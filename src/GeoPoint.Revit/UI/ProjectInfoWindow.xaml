@@ -12,7 +12,7 @@
     </Window.Resources>
     <DockPanel Margin="14">
         <TextBlock DockPanel.Dock="Top" Text="Dados do imóvel (usados no memorial)" Style="{StaticResource H1}"/>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Campos vazios não aparecem no memorial. Proprietário, matrícula e endereço também podem ser informados por lote no Gerenciador de Lotes."/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Dados do imóvel como um todo, informados uma vez só: valem para todos os lotes. Só o lote com proprietário, matrícula ou endereço diferentes recebe os dele, em Gerenciar Lotes (opção 'dados próprios'). Campos vazios não aparecem no memorial."/>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button Content="Salvar" Style="{StaticResource Primary}" Click="Ok_Click" IsDefault="True"/>
             <Button Content="Cancelar" IsCancel="True"/>
@@ -29,10 +29,20 @@
                 <Grid.RowDefinitions>
                     <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                 </Grid.RowDefinitions>
-                <Label Grid.Row="0" Content="Proprietário(s):"/>
-                <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="4" x:Name="Proprietario"/>
-                <Label Grid.Row="1" Content="CPF/CNPJ:"/>
-                <TextBox Grid.Row="1" Grid.Column="1" x:Name="Documento"/>
+                <Label Grid.Row="0" Content="Proprietário(s):" VerticalAlignment="Top"/>
+                <DockPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,2,0,4">
+                    <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
+                        <Button Content="+ Proprietário" Click="AddOwner_Click" Margin="0,0,0,4" ToolTip="Mais um proprietário (coproprietário, cônjuge...)."/>
+                        <Button Content="− Remover" Click="RemoveOwner_Click" ToolTip="Remove o proprietário selecionado."/>
+                    </StackPanel>
+                    <DataGrid x:Name="OwnersGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Height="96"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nome" Binding="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
+                            <DataGridTextColumn Header="CPF/CNPJ" Binding="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
                 <Label Grid.Row="1" Grid.Column="3" Content="Tipo de imóvel:"/>
                 <ComboBox Grid.Row="1" Grid.Column="4" x:Name="Tipo">
                     <ComboBoxItem Content="Urbano"/>
@@ -72,7 +82,7 @@
                 <Label Grid.Row="9" Grid.Column="3" Content="Perfil urbanístico:"/>
                 <ComboBox Grid.Row="9" Grid.Column="4" x:Name="Profile" ToolTip="Parâmetros (área mínima, testada etc.) usados no quadro de áreas e na verificação. Edite os perfis em Configurações."/>
                 <Label Grid.Row="10" Content="Situação:"/>
-                <ComboBox Grid.Row="10" Grid.Column="1" x:Name="Situacao" IsEditable="True" ToolTip="Aparece no memorial (subtítulo) e no carimbo da prancha. Escolha ou digite outra."/>
+                <TextBlock Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="4" x:Name="SituacaoInfo" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
             </Grid>
         </ScrollViewer>
     </DockPanel>

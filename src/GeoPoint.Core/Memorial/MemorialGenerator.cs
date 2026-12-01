@@ -118,11 +118,13 @@ public sealed class MemorialGenerator
                 var parent = OperationParent(req) ?? main;
                 main = parent;
                 var children = OperationChildren(req, parent);
-                subtitle = "DESMEMBRAMENTO";
+                // Desmembramento ou desdobro (o nome escolhido ao registrar a operação).
+                string nome = req.Operation?.Nome ?? ProcedureNames.Default(OperationType.Desmembramento);
+                subtitle = nome.ToUpperInvariant();
                 var pr = _ctx.Report(parent);
                 headerArea = pr.Area(_ms.AreaType);
                 headerPerim = pr.Perimeter(_ms.DistanceType);
-                corpo.Add(Heading("1. SITUAÇÃO ATUAL – ÁREA A DESMEMBRAR"));
+                corpo.Add(Heading($"1. SITUAÇÃO ATUAL – ÁREA A {ProcedureNames.Infinitive(nome).ToUpperInvariant()}"));
                 corpo.AddRange(LotSection(parent, includeTitle: true));
                 corpo.Add(Heading("2. SITUAÇÃO PROPOSTA – ÁREAS RESULTANTES"));
                 int k = 1;
@@ -140,11 +142,13 @@ public sealed class MemorialGenerator
                 var originals = OperationParents(req);
                 var result = OperationResult(req) ?? main;
                 main = result;
-                subtitle = "REMEMBRAMENTO";
+                // Remembramento ou unificação (o nome escolhido ao registrar a operação).
+                string nome = req.Operation?.Nome ?? ProcedureNames.Default(OperationType.Remembramento);
+                subtitle = nome.ToUpperInvariant();
                 var rr = _ctx.Report(result);
                 headerArea = rr.Area(_ms.AreaType);
                 headerPerim = rr.Perimeter(_ms.DistanceType);
-                corpo.Add(Heading("1. SITUAÇÃO ATUAL – ÁREAS A REMEMBRAR"));
+                corpo.Add(Heading($"1. SITUAÇÃO ATUAL – ÁREAS A {ProcedureNames.Infinitive(nome).ToUpperInvariant()}"));
                 corpo.AddRange(SummaryTable(originals, null, null));
                 int k = 1;
                 foreach (var o in originals)
@@ -152,7 +156,7 @@ public sealed class MemorialGenerator
                     corpo.Add(SubHeading($"1.{k++}. {o.DisplayName.ToUpperInvariant()}"));
                     corpo.AddRange(LotSection(o, includeTitle: false, includeTables: false));
                 }
-                corpo.Add(Heading("2. SITUAÇÃO PROPOSTA – ÁREA REMEMBRADA"));
+                corpo.Add(Heading($"2. SITUAÇÃO PROPOSTA – ÁREA {ProcedureNames.Participle(nome).ToUpperInvariant()}"));
                 corpo.AddRange(LotSection(result, includeTitle: true));
                 corpo.Add(Heading("3. QUADRO RESUMO"));
                 corpo.AddRange(SummaryTable(new List<LotRecord> { result }, null, null, originals));
@@ -210,12 +214,9 @@ public sealed class MemorialGenerator
                     var origin = req.Operation is { } ro && ro.ChildIds.Contains(main.Id) ? ro : _ctx.Project.OperationOf(main);
                     _noMatricula = origin?.Type == OperationType.Remembramento;   // lote unido: sem matrícula no memorial
                     if (origin is not null)
-                        subtitle = origin.Type switch
-                        {
-                            OperationType.Desmembramento => main.IsRemanescente ? "DESMEMBRAMENTO – LOTE REMANESCENTE" : "DESMEMBRAMENTO",
-                            OperationType.Remembramento => "REMEMBRAMENTO",
-                            _ => "PARCELAMENTO",
-                        };
+                        subtitle = origin.Type == OperationType.Desmembramento && main.IsRemanescente
+                            ? origin.Nome.ToUpperInvariant() + " – LOTE REMANESCENTE"
+                            : origin.Nome.ToUpperInvariant();
                     corpo.Add(Heading("DESCRIÇÃO DO PERÍMETRO"));
                     corpo.AddRange(LotSection(main, includeTitle: false));
                 }
@@ -506,8 +507,12 @@ public sealed class MemorialGenerator
         {
             head1.Add(new CellSpec(d.ShortName(_ctx.Coords.AutoZone), true, ParaAlign.Center, "D9E2F3") { GridSpan = 2 });
             var (a, b) = _fmt.ColumnTitles(d);
-            head2.Add(new CellSpec(a, true, ParaAlign.Center, "D9E2F3"));
-            head2.Add(new CellSpec(b, true, ParaAlign.Center, "D9E2F3"));
+            if (b.Length == 0) head2.Add(new CellSpec(a, true, ParaAlign.Center, "D9E2F3") { GridSpan = 2 });   // MGRS: uma coluna só
+            else
+            {
+                head2.Add(new CellSpec(a, true, ParaAlign.Center, "D9E2F3"));
+                head2.Add(new CellSpec(b, true, ParaAlign.Center, "D9E2F3"));
+            }
         }
         if (alt) { head1.Add(new CellSpec("Altitude (m)", true, ParaAlign.Center, "D9E2F3")); head2.Add(new CellSpec("", true, ParaAlign.Center, "D9E2F3")); }
         rows.Add(head1);
@@ -518,8 +523,15 @@ public sealed class MemorialGenerator
             foreach (var d in defs)
             {
                 var c = _ctx.Coords.ToCrs(v.Internal, d);
-                if (c is null) { row.Add(new CellSpec("–", false, ParaAlign.Center)); row.Add(new CellSpec("–", false, ParaAlign.Center)); continue; }
+                bool one = _fmt.ColumnTitles(d).B.Length == 0;
+                if (c is null)
+                {
+                    if (one) row.Add(new CellSpec("–", false, ParaAlign.Center) { GridSpan = 2 });
+                    else { row.Add(new CellSpec("–", false, ParaAlign.Center)); row.Add(new CellSpec("–", false, ParaAlign.Center)); }
+                    continue;
+                }
                 var (a, b) = _fmt.Columns(c.Value, d);
+                if (one) { row.Add(new CellSpec(a, false, ParaAlign.Center) { GridSpan = 2 }); continue; }
                 row.Add(new CellSpec(a, false, ParaAlign.Center));
                 row.Add(new CellSpec(b, false, ParaAlign.Center));
             }

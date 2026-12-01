@@ -212,7 +212,7 @@ public class V17Tests
             var s = SettingsStore.Load(path);
             Assert.Equal(0.45, s.Kml.FillOpacity);
             Assert.True(s.Kml.OneFilePerLot);
-            Assert.Equal(4, s.Version);
+            Assert.Equal(new GeoPointSettings().Version, s.Version);
             // Valor escolhido pelo usuário fica.
             old.Kml.FillOpacity = 0.6;
             File.WriteAllText(path, SettingsStore.Serialize(old));

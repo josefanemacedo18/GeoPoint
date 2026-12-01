@@ -53,6 +53,8 @@ public sealed class DesmembramentoState
     public string StartNumber { get; set; } = "01";
     public bool Sheets { get; set; } = true;
     public string Notes { get; set; } = "";
+    /// <summary>Nome do procedimento: Desmembramento ou Desdobro (vazio = o da fase, ou Desmembramento).</summary>
+    public string Procedimento { get; set; } = "";
 }
 
 public sealed class PieceRow : Notify
@@ -111,6 +113,10 @@ public partial class DesmembramentoWindow : Window
         StartNumber.Text = state.StartNumber;
         Sheets.IsChecked = state.Sheets;
         Notes.Text = state.Notes;
+        // Procedimento: o escolhido antes, ou o da situação da fase (Desdobro), ou Desmembramento.
+        ProcBox.ItemsSource = ProcedureNames.For(OperationType.Desmembramento);
+        ProcBox.SelectedItem = ProcedureNames.Resolve(OperationType.Desmembramento,
+            state.Procedimento.Length > 0 ? state.Procedimento : project.Situacao);
         var rules = ctx.Rules;
         if (rules is { AreaMinimaLote: > 0 } && state.MinRem == "125") MinRem.Text = Fmt.Raw(rules.AreaMinimaLote, 2);
         _loading = false;
@@ -401,6 +407,7 @@ public partial class DesmembramentoWindow : Window
         _st.StartNumber = StartNumber.Text.Trim();
         _st.Sheets = Sheets.IsChecked == true;
         _st.Notes = Notes.Text.Trim();
+        _st.Procedimento = ProcBox.SelectedItem as string ?? "";
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e)

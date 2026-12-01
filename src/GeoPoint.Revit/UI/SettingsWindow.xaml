@@ -37,6 +37,23 @@
             <TabItem Header="Vértices e formatos">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="10">
+                        <GroupBox Header="Coordenadas – formato do Google Earth (pranchas, memoriais, planilhas, KML e janelas)">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Text="O mesmo formato e as mesmas casas decimais em todos os documentos: o texto de cada vértice é igual na prancha e no memorial, com ponto decimal, como o Google Earth mostra – copiado e colado na busca do Google Earth, cai no mesmo ponto."/>
+                                <RadioButton x:Name="FmtGd" GroupName="CoordFmt" Content="Graus decimais" Checked="CoordFmt_Changed"/>
+                                <RadioButton x:Name="FmtGms" GroupName="CoordFmt" Content="Graus, minutos, segundos (padrão)" Checked="CoordFmt_Changed"/>
+                                <RadioButton x:Name="FmtGmd" GroupName="CoordFmt" Content="Graus, minutos decimais" Checked="CoordFmt_Changed"/>
+                                <RadioButton x:Name="FmtUtm" GroupName="CoordFmt" Content="Universal Transversa de Mercator (UTM)" Checked="CoordFmt_Changed"/>
+                                <RadioButton x:Name="FmtMgrs" GroupName="CoordFmt" Content="Sistema Militar de Referência da Grade (MGRS)" Checked="CoordFmt_Changed"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <Label x:Name="CoordDecLabel" Content="Casas decimais:"/>
+                                    <TextBox x:Name="CoordDec" Width="50" TextChanged="CoordDec_Changed"
+                                             ToolTip="Padrão do Google Earth: graus decimais 6, segundos 2, minutos decimais 3, UTM 2 (centímetro). O MGRS tem sempre 1 m."/>
+                                </StackPanel>
+                                <TextBlock x:Name="CoordSample" FontFamily="Consolas" Margin="4,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </GroupBox>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
@@ -70,13 +87,10 @@
                                 <TextBox x:Name="DecDist" Width="50"/>
                                 <TextBox x:Name="DecArea" Width="50" Margin="8,2,0,2"/>
                             </StackPanel>
-                            <Label Grid.Row="5" Content="Casas decimais – coordenadas planas (E/N):"/>
+                            <Label Grid.Row="5" Content="Casas decimais – coordenadas locais (PTL, TM, X/Y):"/>
                             <TextBox Grid.Row="5" Grid.Column="1" x:Name="DecPlane" Width="50" HorizontalAlignment="Left"/>
-                            <Label Grid.Row="6" Content="Casas decimais dos segundos – lat/long / azimute:"/>
-                            <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal">
-                                <TextBox x:Name="DecGeo" Width="50"/>
-                                <TextBox x:Name="DecAz" Width="50" Margin="8,2,0,2"/>
-                            </StackPanel>
+                            <Label Grid.Row="6" Content="Casas decimais dos segundos – azimutes:"/>
+                            <TextBox Grid.Row="6" Grid.Column="1" x:Name="DecAz" Width="50" HorizontalAlignment="Left"/>
                             <Label Grid.Row="7" Content="Casas decimais em hectares:"/>
                             <TextBox Grid.Row="7" Grid.Column="1" x:Name="DecHa" Width="50" HorizontalAlignment="Left"/>
                             <Label Grid.Row="8" Content="Identificação da zona UTM:"/>
@@ -90,8 +104,7 @@
                                 <ComboBoxItem Content="W (west)"/>
                             </ComboBox>
                         </Grid>
-                        <CheckBox x:Name="Thousands" Content="Separador de milhar nas coordenadas (9.299.316,160)"/>
-                        <CheckBox x:Name="DecimalDeg" Content="Latitude/longitude em graus decimais (em vez de graus, minutos e segundos)"/>
+                        <CheckBox x:Name="Thousands" Content="Separador de milhar nas coordenadas locais (PTL, TM, X/Y: 9.299.316,160)"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

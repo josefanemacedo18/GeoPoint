@@ -71,13 +71,10 @@ public sealed class CmdMemorial : CommandBase
         if (w.InfoChanged) s.SaveProject("GeoPoint: dados do imóvel");
 
         var m = s.Settings.Memorial;
-        if (!s.Project.Reference.IsSet && m.CoordinateSystems.Any(c => c.Kind != CrsKind.ProjectLocal))
-        {
-            if (!Ui.Confirm("Projeto sem ponto de referência",
-                    "Sem o ponto de referência não há coordenadas geográficas/UTM. O memorial será gerado com as coordenadas locais do projeto.\n\nDeseja continuar?",
-                    "Gerar com coordenadas locais", "Cancelar (definir a referência antes)"))
-                return Result.Cancelled;
-        }
+        if (m.CoordinateSystems.Any(c => c.Kind != CrsKind.ProjectLocal) && !GeorefGuard.Confirm(s, "O memorial"))
+            return Result.Cancelled;
+        if ((w.Kind is MemorialKind.Desmembramento or MemorialKind.Remembramento) && !ProcedureGuard.Check(s, w.Operation))
+            return Result.Cancelled;
         // Conferência antes de emitir (mesma das pranchas): dados que faltam e diferenças com a matrícula.
         {
             var conf = GeoPoint.Core.Sheets.SheetContent.Build(s.NewContext(), new ValueFormatter(s.Settings.Format),
@@ -129,9 +126,9 @@ public sealed class CmdMemorial : CommandBase
             if (w.SplitIndividual)
                 foreach (var c in ProjectContext.SortLots(op.ChildIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!)))
                     jobs.Add((new MemorialRequest { Kind = MemorialKind.Lotes, Lots = new() { c }, Operation = op, Date = w.MemorialDate },
-                        $"Memorial descritivo - {c.DisplayName} (desmembramento)", true));
+                        $"Memorial descritivo - {c.DisplayName} ({op.Nome.ToLowerInvariant()})", true));
             if (w.SplitGeneral)
-                jobs.Add((new MemorialRequest { Kind = MemorialKind.Desmembramento, Lots = w.Lots, Operation = op, Date = w.MemorialDate }, "Memorial descritivo - Desmembramento (geral)", false));
+                jobs.Add((new MemorialRequest { Kind = MemorialKind.Desmembramento, Lots = w.Lots, Operation = op, Date = w.MemorialDate }, $"Memorial descritivo - {op.Nome} (geral)", false));
         }
         else if (w.Kind == MemorialKind.Remembramento && w.Operation is { } rop)
         {
@@ -144,8 +141,8 @@ public sealed class CmdMemorial : CommandBase
         {
             string name = w.Kind switch
             {
-                MemorialKind.Desmembramento => "Memorial descritivo - Desmembramento",
-                MemorialKind.Remembramento => "Memorial descritivo - Remembramento",
+                MemorialKind.Desmembramento => "Memorial descritivo - " + (w.Operation?.Nome ?? "Desmembramento"),
+                MemorialKind.Remembramento => "Memorial descritivo - " + (w.Operation?.Nome ?? "Remembramento"),
                 MemorialKind.Loteamento => "Memorial descritivo - Loteamento",
                 _ => w.Lots.Count == 1 ? $"Memorial descritivo - {w.Lots[0].DisplayName}" : "Memorial descritivo - Lotes",
             };
@@ -330,6 +327,7 @@ public sealed class CmdExportarExcel : CommandBase
         }).ToList();
         var w = new LotPickerWindow("Planilha Excel", "Gera abas com: lotes (áreas, testadas, títulos), quadro de áreas, vértices (coordenadas em todos os sistemas) e segmentos.", rows, null, "Exportar");
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
+        if (!GeorefGuard.Confirm(s, "A planilha")) return Result.Cancelled;
         var path = Ui.SaveFile("Salvar planilha", "Excel (*.xlsx)|*.xlsx", Folders.ProjectName(s) + " - GeoPoint.xlsx", Folders.Default(s, null));
         if (path is null) return Result.Cancelled;
         if (!Ui.TryWrite(path, ExcelReport.Build(ctx, w.SelectedLots))) return Result.Failed;

@@ -76,7 +76,11 @@ public sealed class CrsDef
 }
 
 /// <summary>Coordenada num sistema de saída.</summary>
-public readonly record struct CrsCoord(double A, double B, bool IsGeographic, string ZoneLabel = "", double ConvergenceDeg = 0, double Scale = 1)
+/// <param name="UtmZoneNumber">UTM: número da zona (0 nos demais sistemas).</param>
+/// <param name="UtmSouth">UTM: hemisfério sul (falso norte de 10 000 km).</param>
+/// <param name="GeoLat">UTM: latitude do ponto (para a letra da faixa e o MGRS).</param>
+public readonly record struct CrsCoord(double A, double B, bool IsGeographic, string ZoneLabel = "", double ConvergenceDeg = 0, double Scale = 1,
+    int UtmZoneNumber = 0, bool UtmSouth = false, double GeoLat = double.NaN)
 {
     /// <summary>Para sistemas planos: Este (E/X). Para geográficos: latitude.</summary>
     public double East => A;

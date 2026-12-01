@@ -41,7 +41,7 @@ public static class CoordinateTableBuilder
         if (defs.Count == 0) defs.Add(Core.Geodesy.CrsDef.Utm());
 
         var header = new List<string> { "Vértice" };
-        foreach (var d in defs) { var (a, b) = fmt.ColumnTitles(d); header.Add(a); header.Add(b); }
+        foreach (var d in defs) { var (a, b) = fmt.ColumnTitles(d); header.Add(a); if (b.Length > 0) header.Add(b); }
         header.AddRange(new[] { "Segmento", ctx.Settings.Format.AngleStyle == AngleStyle.Rumo ? "Rumo" : "Azimute", "Distância (m)", "Confrontante" });
 
         var rows = new List<List<string>>();
@@ -53,9 +53,10 @@ public static class CoordinateTableBuilder
             foreach (var d in defs)
             {
                 var c = ctx.Coords.ToCrs(v.Internal, d);
-                if (c is null) { row.Add("–"); row.Add("–"); continue; }
+                bool one = fmt.ColumnTitles(d).B.Length == 0;   // MGRS: uma coluna só
+                if (c is null) { row.Add("–"); if (!one) row.Add("–"); continue; }
                 var (a, b) = fmt.Columns(c.Value, d);
-                row.Add(a); row.Add(b);
+                row.Add(a); if (!one) row.Add(b);
             }
             row.Add($"{s.From.Name} – {s.To.Name}");
             row.Add(fmt.Angle(s.AzimuthTrue));

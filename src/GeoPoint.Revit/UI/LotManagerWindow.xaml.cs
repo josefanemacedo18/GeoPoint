@@ -235,19 +235,16 @@ public partial class LotManagerWindow : Window
             Nome.Text = lot.Nome;
             Quadra.Text = lot.Quadra;
             Uso.SelectedValue = lot.Uso;
-            Matricula.Text = lot.Matricula;
-            Proprietario.Text = lot.Proprietario;
-            Documento.Text = lot.Documento;
-            Endereco.Text = lot.Endereco;
             AreaTitulo.Text = lot.AreaTitulo is double t ? Fmt.Raw(t, 4) : "";
             Observacoes.Text = lot.Observacoes;
-            // Vazio = dado do imóvel (um lugar só); o valor herdado aparece em cinza.
-            var info = _project.Info;
-            Watermark.Set(Proprietario, string.IsNullOrWhiteSpace(info.Proprietario) ? "" : "do imóvel: " + info.Proprietario);
-            Watermark.Set(Documento, string.IsNullOrWhiteSpace(info.Documento) ? "" : "do imóvel: " + info.Documento);
-            Watermark.Set(Endereco, string.IsNullOrWhiteSpace(info.Endereco) ? "" : "do imóvel: " + info.Endereco);
-            // Lote resultante de desmembramento/remembramento não herda a matrícula do imóvel.
-            Watermark.Set(Matricula, _project.IsOperationResult(lot) ? "sem matrícula (lote resultante)" : string.IsNullOrWhiteSpace(info.Matricula) ? "" : "do imóvel: " + info.Matricula);
+            // Proprietário, matrícula e endereço: os dos Dados do Imóvel (um lugar só) ou, marcando a opção, os próprios do lote.
+            Matricula.Text = lot.Matricula;
+            Endereco.Text = lot.Endereco;
+            _owners.Clear();
+            foreach (var o in Owners.ForEdit(lot.Proprietarios, lot.Proprietario, lot.Documento)) _owners.Add(o);
+            if (_owners.Count == 0) _owners.Add(new OwnerRecord());
+            OwnData.IsChecked = lot.HasOwnData;
+            ShowOwnData();
             Sentido.SelectedIndex = lot.Clockwise is null ? 0 : lot.Clockwise == true ? 1 : 2;
             History.Text = string.Join(Environment.NewLine, lot.History.OrderByDescending(h => h.Date).Take(12)
                 .Select(h => $"{h.Date:dd/MM/yyyy HH:mm} – {h.Description} (área {Fmt.N(h.Area, 2)} m²)"));
@@ -366,6 +363,43 @@ public partial class LotManagerWindow : Window
         RefreshReport();
     }
 
+    // ---- Dados próprios do lote (proprietários, matrícula, endereço)
+    private readonly System.Collections.ObjectModel.ObservableCollection<OwnerRecord> _owners = new();
+
+    private void OwnData_Click(object sender, RoutedEventArgs e) => ShowOwnData();
+
+    private void ShowOwnData()
+    {
+        if (OwnersGrid.ItemsSource is null) OwnersGrid.ItemsSource = _owners;
+        bool own = OwnData.IsChecked == true;
+        OwnPanel.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
+        var info = _project.Info;
+        var lot = _current;
+        string mat = lot is not null && _project.IsOperationResult(lot) && string.IsNullOrWhiteSpace(lot.Matricula)
+            ? "sem matrícula (lote resultante de operação)"
+            : string.IsNullOrWhiteSpace(info.Matricula) ? "—" : info.Matricula;
+        InheritInfo.Text = own
+            ? "Dados só deste lote. Campo vazio = o dos Dados do Imóvel."
+            : $"Usa os Dados do Imóvel – proprietário: {(string.IsNullOrWhiteSpace(info.Proprietario) ? "—" : info.Proprietario)}" +
+              (string.IsNullOrWhiteSpace(info.Documento) ? "" : $" ({info.Documento})") +
+              $"; matrícula: {mat}; endereço: {(string.IsNullOrWhiteSpace(info.Endereco) ? "—" : info.Endereco)}.";
+    }
+
+    private void AddOwner_Click(object sender, RoutedEventArgs e)
+    {
+        OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
+        var o = new OwnerRecord();
+        _owners.Add(o);
+        OwnersGrid.SelectedItem = o;
+    }
+
+    private void RemoveOwner_Click(object sender, RoutedEventArgs e)
+    {
+        OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
+        if (OwnersGrid.SelectedItem is OwnerRecord o) _owners.Remove(o);
+        if (_owners.Count == 0) _owners.Add(new OwnerRecord());
+    }
+
     /// <summary>Aplica os campos editados ao lote atual.</summary>
     private bool CommitFields()
     {
@@ -386,13 +420,26 @@ public partial class LotManagerWindow : Window
         l.Numero = l.Nome;
         l.Quadra = Quadra.Text.Trim();
         if (Uso.SelectedValue is LotUse u) l.Uso = u;
-        // Igual ao dado do imóvel = herda (fica vazio no lote; muda junto se o imóvel mudar).
-        string Own(string v, string projectValue) => v.Trim() == (projectValue ?? "").Trim() ? "" : v.Trim();
-        // Lote resultante de operação guarda a matrícula como digitada (o remanescente fica com a do original).
-        l.Matricula = _project.IsOperationResult(l) ? Matricula.Text.Trim() : Own(Matricula.Text, _project.Info.Matricula);
-        l.Proprietario = Own(Proprietario.Text, _project.Info.Proprietario);
-        l.Documento = Own(Documento.Text, _project.Info.Documento);
-        l.Endereco = Own(Endereco.Text, _project.Info.Endereco);
+        if (OwnData.IsChecked == true)
+        {
+            OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
+            // Igual ao dado do imóvel = herda (fica vazio no lote; muda junto se o imóvel mudar).
+            string Own(string v, string projectValue) => v.Trim() == (projectValue ?? "").Trim() ? "" : v.Trim();
+            // Lote resultante de operação guarda a matrícula como digitada (o remanescente fica com a do original).
+            l.Matricula = _project.IsOperationResult(l) ? Matricula.Text.Trim() : Own(Matricula.Text, _project.Info.Matricula);
+            var owners = Owners.Clean(_owners);
+            if (Owners.Names(owners) == (_project.Info.Proprietario ?? "").Trim() && Owners.Documents(owners) == (_project.Info.Documento ?? "").Trim())
+                owners.Clear();
+            l.SetOwners(owners);
+            l.Endereco = Own(Endereco.Text, _project.Info.Endereco);
+        }
+        else
+        {
+            // Sem dados próprios: usa os Dados do Imóvel (lote resultante de operação fica sem matrícula).
+            l.Matricula = "";
+            l.SetOwners(Array.Empty<OwnerRecord>());
+            l.Endereco = "";
+        }
         l.AreaTitulo = area;
         l.Observacoes = Observacoes.Text.Trim();
         l.Modified = DateTime.Now;

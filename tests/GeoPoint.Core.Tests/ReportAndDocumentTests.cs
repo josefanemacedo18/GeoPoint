@@ -150,7 +150,9 @@ public class ReportAndDocumentTests
         Assert.Contains("Lote 02", text.Replace("02 – Quadra A", "Lote 02"));
         Assert.Contains("azimute de 90°00'00\"", text);
         Assert.Contains("Porto Franco – MA, 07 de julho de 2026", text);
-        Assert.Contains("fuso 23, hemisfério Sul", text);
+        // 1.11: o sistema principal padrão é o geográfico (graus, minutos, segundos, como no Google Earth).
+        Assert.Contains("em coordenadas geográficas, datum SIRGAS 2000", text);
+        Assert.Matches("latitude \\d+°\\d\\d'\\d\\d\\.\\d\\d\"S", text);
         Assert.DoesNotContain("{{", text);
         Assert.DoesNotContain("MATRÍCULA:", text); // campo vazio removido
         Assert.Contains("PROPRIETÁRIO(S):", text);
@@ -197,7 +199,7 @@ public class ReportAndDocumentTests
         var text = DocText(gen.Generate(new MemorialRequest { Kind = MemorialKind.Lotes, Lots = new() { lot } }), out _);
         Assert.Contains("curva circular", text);
         Assert.Contains("latitude 6°", text);
-        Assert.Contains(" S e longitude 47°", text);
+        Assert.Contains("\"S e longitude 47°", text);
         Assert.Contains("Plano Topográfico Local", text);
     }
 

@@ -128,7 +128,7 @@ public sealed class CoordinateService
                 var zone = ResolveZone(def);
                 var tm = UtmProjection(zone, def.Datum);
                 var p = tm.Forward(g.LatDeg, g.LonDeg);
-                return new CrsCoord(p.E, p.N, false, zone.ToString(), p.ConvergenceDeg, p.Scale);
+                return new CrsCoord(p.E, p.N, false, zone.ToString(), p.ConvergenceDeg, p.Scale, zone.Number, zone.South, g.LatDeg);
             }
             case CrsKind.CustomTm:
             {

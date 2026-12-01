@@ -13,8 +13,10 @@ public sealed class KmlRow : Notify
     public KmlPoint Point { get; }
     public bool Selected { get => _selected; set => Set(ref _selected, value); }
     public string Nome { get; set; }
-    public string LatText => AngleText.FormatDms(Point.Lat, 3, AngleKind.Latitude);
-    public string LonText => AngleText.FormatDms(Point.Lon, 3, AngleKind.Longitude);
+    /// <summary>Formato das coordenadas das configurações (o do Google Earth).</summary>
+    public static GeoPoint.Core.Memorial.ValueFormatter? Formatter { get; set; }
+    public string LatText => Formatter?.Lat(Point.Lat) ?? GeoText.Lat(Point.Lat, CoordFormat.GrausMinutosSegundos, 2);
+    public string LonText => Formatter?.Lon(Point.Lon) ?? GeoText.Lon(Point.Lon, CoordFormat.GrausMinutosSegundos, 2);
     public string AltText => Fmt.N(Point.Alt, 1);
 }
 

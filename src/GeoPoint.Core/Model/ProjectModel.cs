@@ -318,10 +318,26 @@ public sealed class LotRecord
     public bool IsRemanescente { get; set; }
 
     public string Matricula { get; set; } = "";
+    /// <summary>Proprietário(s) próprio(s) do lote como texto (vazio = os dos Dados do Imóvel).</summary>
     public string Proprietario { get; set; } = "";
     public string Documento { get; set; } = "";
+    /// <summary>Proprietários próprios do lote (vazio = os dos Dados do Imóvel).</summary>
+    public List<OwnerRecord> Proprietarios { get; set; } = new();
     public string Endereco { get; set; } = "";
     public string Observacoes { get; set; } = "";
+
+    /// <summary>Grava os proprietários próprios do lote (lista vazia = os do imóvel).</summary>
+    public void SetOwners(IEnumerable<OwnerRecord> list)
+    {
+        Proprietarios = Owners.Clean(list);
+        Proprietario = Owners.Names(Proprietarios);
+        Documento = Owners.Documents(Proprietarios);
+    }
+
+    /// <summary>O lote tem dados próprios (proprietário, CPF/CNPJ, matrícula ou endereço) diferentes dos Dados do Imóvel.</summary>
+    [JsonIgnore]
+    public bool HasOwnData => !string.IsNullOrWhiteSpace(Proprietario) || !string.IsNullOrWhiteSpace(Documento) ||
+                              !string.IsNullOrWhiteSpace(Matricula) || !string.IsNullOrWhiteSpace(Endereco);
     public double? AreaTitulo { get; set; }
     public double? PerimetroTitulo { get; set; }
 
@@ -479,10 +495,57 @@ public sealed class GeoReferenceRecord
     public bool NorthConfirmed { get; set; }
 }
 
+/// <summary>Um proprietário (nome e CPF/CNPJ).</summary>
+public sealed class OwnerRecord
+{
+    public string Nome { get; set; } = "";
+    public string Documento { get; set; } = "";
+}
+
+/// <summary>Lista de proprietários ⇄ texto usado nos documentos ("A e B", "000… e 111…").</summary>
+public static class Owners
+{
+    private static string Join(IReadOnlyList<string> xs) =>
+        xs.Count <= 1 ? string.Join("", xs) : string.Join(", ", xs.Take(xs.Count - 1)) + " e " + xs[^1];
+
+    /// <summary>Nomes juntos: "A", "A e B", "A, B e C".</summary>
+    public static string Names(IEnumerable<OwnerRecord> list) => Join(Clean(list).Select(o => o.Nome).ToList());
+
+    /// <summary>CPF/CNPJ juntos, na ordem dos nomes.</summary>
+    public static string Documents(IEnumerable<OwnerRecord> list) => Join(Clean(list).Select(o => o.Documento.Trim()).Where(d => d.Length > 0).ToList());
+
+    /// <summary>Só os proprietários com nome, sem espaços nas pontas.</summary>
+    public static List<OwnerRecord> Clean(IEnumerable<OwnerRecord> list) =>
+        list.Where(o => !string.IsNullOrWhiteSpace(o.Nome)).Select(o => new OwnerRecord { Nome = o.Nome.Trim(), Documento = (o.Documento ?? "").Trim() }).ToList();
+
+    /// <summary>A lista para editar: a guardada ou, em projetos antigos, um proprietário com o texto que existia.</summary>
+    public static List<OwnerRecord> ForEdit(List<OwnerRecord>? list, string name, string doc)
+    {
+        // A lista vale enquanto bate com o texto (o texto pode ter sido mudado por uma operação ou por versões antigas).
+        if (list is { Count: > 0 } && Names(list) == (name ?? "").Trim() && Documents(list) == (doc ?? "").Trim())
+            return list.Select(o => new OwnerRecord { Nome = o.Nome, Documento = o.Documento }).ToList();
+        return string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(doc)
+            ? new List<OwnerRecord>()
+            : new List<OwnerRecord> { new() { Nome = name.Trim(), Documento = (doc ?? "").Trim() } };
+    }
+}
+
 public sealed class ProjectInfo
 {
+    /// <summary>Proprietário(s) como texto dos documentos (gerado da lista <see cref="Proprietarios"/>).</summary>
     public string Proprietario { get; set; } = "";
+    /// <summary>CPF/CNPJ como texto dos documentos (gerado da lista).</summary>
     public string Documento { get; set; } = "";
+    /// <summary>Proprietários do imóvel (um ou mais), com o CPF/CNPJ de cada um.</summary>
+    public List<OwnerRecord> Proprietarios { get; set; } = new();
+
+    /// <summary>Grava a lista e o texto usado nos documentos.</summary>
+    public void SetOwners(IEnumerable<OwnerRecord> list)
+    {
+        Proprietarios = Owners.Clean(list);
+        Proprietario = Owners.Names(Proprietarios);
+        Documento = Owners.Documents(Proprietarios);
+    }
     public string Denominacao { get; set; } = "Lote Urbano";
     /// <summary>"Urbano" ou "Rural".</summary>
     public string TipoImovel { get; set; } = "Urbano";
@@ -499,7 +562,10 @@ public sealed class ProjectInfo
     public string Finalidade { get; set; } = "";
     public string RrtArt { get; set; } = "";
     public string RuleProfileName { get; set; } = "";
-    /// <summary>Situação do processo (Regularização, Desmembramento, Remembramento...).</summary>
+    /// <summary>
+    /// Situação inicial (até a 1.10 era editada aqui). Desde a 1.11 a situação é de cada fase (<see cref="FaseRecord.Situacao"/>):
+    /// este valor só preenche fases sem situação.
+    /// </summary>
     public string Situacao { get; set; } = "Regularização";
     public string Cep { get; set; } = "";
     /// <summary>Imagem de localização usada no carimbo das pranchas.</summary>
@@ -526,9 +592,80 @@ public sealed class OperationRecord
     public string RemanescenteId { get; set; } = "";
     /// <summary>Vistas e pranchas geradas para a operação (UniqueId).</summary>
     public List<string> GeneratedIds { get; set; } = new();
+    /// <summary>
+    /// Nome do procedimento escolhido ao registrar: o cálculo é o mesmo, muda o nome nos documentos
+    /// (Desmembramento ou Desdobro; Remembramento ou Unificação). Vazio = o padrão do tipo.
+    /// </summary>
+    public string Procedimento { get; set; } = "";
+
+    /// <summary>Nome do procedimento (o escolhido, ou o padrão do tipo).</summary>
+    [JsonIgnore]
+    public string Nome => ProcedureNames.Resolve(Type, Procedimento);
 
     [JsonIgnore]
-    public string Label => $"{(Type == OperationType.Desmembramento ? "Desmembramento" : Type == OperationType.Remembramento ? "Remembramento" : "Parcelamento")} – {Date:dd/MM/yyyy HH:mm}";
+    public string Label => $"{Nome} – {Date:dd/MM/yyyy HH:mm}";
+}
+
+/// <summary>
+/// Nomes dos procedimentos de cada operação. Desmembramento e desdobro dividem um lote (mesmo cálculo); remembramento e unificação
+/// juntam lotes (mesmo cálculo) – o que muda é como o procedimento aparece na prancha, no carimbo e no memorial.
+/// </summary>
+public static class ProcedureNames
+{
+    public static IReadOnlyList<string> For(OperationType t) => t switch
+    {
+        OperationType.Desmembramento => new[] { "Desmembramento", "Desdobro" },
+        OperationType.Remembramento => new[] { "Remembramento", "Unificação" },
+        _ => new[] { "Parcelamento" },
+    };
+
+    public static string Default(OperationType t) => For(t)[0];
+
+    /// <summary>O nome escolhido se for um dos nomes do tipo (sem diferenciar maiúsculas/acentos digitados); senão o padrão.</summary>
+    public static string Resolve(OperationType t, string? chosen)
+    {
+        if (string.IsNullOrWhiteSpace(chosen)) return Default(t);
+        return For(t).FirstOrDefault(x => Same(x, chosen)) ?? Default(t);
+    }
+
+    /// <summary>O nome é um procedimento de operação (de qualquer tipo)?</summary>
+    public static OperationType? TypeOf(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        foreach (var t in new[] { OperationType.Desmembramento, OperationType.Remembramento })
+            if (For(t).Any(x => Same(x, name))) return t;
+        return null;
+    }
+
+    public static bool Same(string a, string b) =>
+        string.Compare(a.Trim(), b.Trim(), System.Globalization.CultureInfo.GetCultureInfo("pt-BR"),
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) == 0;
+
+    /// <summary>Verbo no infinitivo: "desmembrar", "desdobrar", "remembrar", "unificar".</summary>
+    public static string Infinitive(string nome) => Key(nome) switch
+    {
+        "desdobro" => "desdobrar",
+        "remembramento" => "remembrar",
+        "unificacao" => "unificar",
+        "desmembramento" => "desmembrar",
+        _ => "parcelar",
+    };
+
+    /// <summary>Particípio feminino: "desmembrada", "desdobrada", "remembrada", "unificada".</summary>
+    public static string Participle(string nome) => Infinitive(nome)[..^2] + "ada";
+
+    /// <summary>Particípio masculino com inicial maiúscula: "Remembrado", "Unificado".</summary>
+    public static string ParticipleMasculine(string nome) { var s = Infinitive(nome)[..^2] + "ado"; return char.ToUpperInvariant(s[0]) + s[1..]; }
+
+    /// <summary>"registrado" ou "registrada" conforme o gênero do nome (a unificação).</summary>
+    public static string Registered(string nome) => nome + (Key(nome) == "unificacao" ? " registrada" : " registrado");
+
+    /// <summary>Com artigo: "do desmembramento", "do desdobro", "do remembramento", "da unificação".</summary>
+    public static string WithArticle(string nome) => (Key(nome) == "unificacao" ? "da " : "do ") + nome.ToLowerInvariant();
+
+    private static string Key(string nome) =>
+        new string(nome.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
 }
 
 /// <summary>
@@ -778,6 +915,8 @@ public sealed class ParcelProject
                 f = Fases.OrderBy(x => x.Numero).First();
                 ActiveFaseId = f.Id;
             }
+            // 1.11: a situação é só de cada fase (saiu dos Dados do Imóvel): a fase sem situação recebe a que estava no imóvel.
+            foreach (var x in Fases) if (string.IsNullOrWhiteSpace(x.Situacao) && !string.IsNullOrWhiteSpace(Info?.Situacao)) x.Situacao = Info!.Situacao;
             // Lotes e operações sem fase (dados antigos ou recém-criados) pertencem à fase ativa.
             foreach (var l in Lots) if (string.IsNullOrEmpty(l.FaseId)) l.FaseId = f.Id;
             foreach (var o in Operations) if (string.IsNullOrEmpty(o.FaseId)) o.FaseId = f.Id;

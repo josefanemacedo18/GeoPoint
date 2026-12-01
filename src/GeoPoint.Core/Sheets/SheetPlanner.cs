@@ -56,12 +56,8 @@ public static class SheetPlanner
         var colors = new Dictionary<string, int>();
         foreach (var l in parents.Concat(children)) if (!colors.ContainsKey(l.Id)) colors[l.Id] = colors.Count;
         var res = new List<SheetSpec>();
-        string opName = op.Type switch
-        {
-            OperationType.Desmembramento => "DESMEMBRAMENTO",
-            OperationType.Remembramento => "REMEMBRAMENTO",
-            _ => "PARCELAMENTO",
-        };
+        // O nome escolhido ao registrar (desmembramento/desdobro, remembramento/unificação).
+        string opName = op.Nome.ToUpperInvariant();
         string Names(IEnumerable<LotRecord> ls) => string.Join(", ", ls.Select(l => l.DisplayName));
         string subParents = op.Type == OperationType.Desmembramento ? $"{opName} DO {Names(parents).ToUpperInvariant()}" : $"{opName} DOS LOTES {string.Join(", ", parents.Select(l => l.Nome))}".ToUpperInvariant();
         if (r.Atual && parents.Count > 0)

@@ -132,19 +132,21 @@ public sealed class CmdPranchas : CommandBase
         {
             var rows = PickerRows.Build(s, false, l => l.Status == LotStatus.Ativo || s.Project.PhaseOperations.Any(o => o.ParentIds.Contains(l.Id) || o.ChildIds.Contains(l.Id)));
             var pctx = s.NewContext();
-            SheetComposition? Preview(SheetSpec sp, SheetTemplate tpl, int scale, GeoPoint.Core.Settings.SheetCoordSystem coords)
+            SheetComposition? Preview(SheetSpec sp, SheetTemplate tpl, int scale, GeoPoint.Core.Geodesy.CoordFormat coords)
             {
                 var ls = sp.LotIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!).ToList();
                 if (ls.Count == 0) return null;
                 double mm = tpl.Styles.DesenhoMm > 0 ? tpl.Styles.DesenhoMm : s.Settings.Annotation.TextSizeMm;
                 var st0 = s.Settings.Clone();
-                st0.Sheets.SistemaCoordenadas = coords;
-                return SheetPreview.Compose(pctx, ls, sp, tpl, mm, scale, Hatcher.Palette, r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation)),
+                st0.Format.CoordFormat = coords;
+                st0.SyncPrimaryWithFormat();
+                var cctx = coords == s.Settings.Format.CoordFormat ? pctx : new ProjectContext(s.Project, st0);
+                return SheetPreview.Compose(cctx, ls, sp, tpl, mm, scale, Hatcher.Palette, r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation)),
                     crs: st0.SheetCrs(), croqui: LocationImages.Resolve(s.Project, sp.Key, faseId) is not null,
                     croquiPx: SheetReview.CropWidth(s.Project, LocationImages.Resolve(s.Project, sp.Key, faseId), tpl));
             }
             w = new PranchasWindow(s.Project, s.Settings.Sheets, rows, op, state, RefOptions, Existing, Preview, ManageImages,
-                LocationImageService.Summary(s.Project, null, faseId, ""))
+                LocationImageService.Summary(s.Project, null, faseId, ""), s.Settings.Format.CoordFormat)
             {
                 CroquiProvider = CroquiPreview,
                 ImageSummary = sp => LocationImageService.Summary(s.Project, sp?.Key, faseId, sp?.Title ?? ""),
@@ -152,6 +154,12 @@ public sealed class CmdPranchas : CommandBase
             win = w;
             if (Ui.ShowDialog(w, s.MainWindow) != true || w.Action == PranchasAction.Cancel) return false;
             w.Apply(s.Settings.Sheets, s.Project.Info);
+            // Formato das coordenadas: vale para pranchas e memoriais (mesmo texto nos dois).
+            if (w.CoordFormat != s.Settings.Format.CoordFormat)
+            {
+                s.Settings.Format.CoordFormat = w.CoordFormat;
+                s.Settings.SyncPrimaryWithFormat();
+            }
             if (w.Action == PranchasAction.Generate) break;
             // Escolher o ponto de referência no desenho.
             var spec = w.Specs.FirstOrDefault(x => x.Key == state.PickKey);
@@ -186,6 +194,16 @@ public sealed class CmdPranchas : CommandBase
             }
         var template = w.SelectedTemplate ?? SheetTemplateLibrary.Find(st.Template);
         bool viewsOnly = w.ViewsOnly;
+        // Procedimento: a fase diz outro (ex.: Desdobro) que o da operação (Desmembramento)? Pergunta qual nome usar.
+        if (w.Operation is { } procOp)
+        {
+            string before = procOp.Nome;
+            if (!ProcedureGuard.Check(s, procOp)) return false;
+            if (procOp.Nome != before)
+                foreach (var sp in w.Specs) sp.Subtitle = sp.Subtitle.Replace(before.ToUpperInvariant(), procOp.Nome.ToUpperInvariant());
+        }
+        // Sem georreferência as coordenadas saem locais: pergunta antes (só as vistas não têm coordenadas da folha).
+        if (!viewsOnly && !GeorefGuard.Confirm(s, "As pranchas")) return false;
 
         // Conferência antes de emitir: dados que faltam ou diferem da matrícula (são do carimbo: só com pranchas).
         var pend = new List<string>();
@@ -198,7 +216,7 @@ public sealed class CmdPranchas : CommandBase
             try
             {
                 var cc = SheetContent.Build(s.NewContext(), fmtC, sp, ls, defC);
-                pend.AddRange(cc.Pendencias);
+                pend.AddRange(cc.Pendencias.Where(x => !x.StartsWith("Projeto sem georreferência")));
                 pendLots.UnionWith(cc.PendenciaLotIds);
             }
             catch { }
@@ -343,6 +361,7 @@ public sealed class CmdAnuencia : CommandBase
             "Gera, para cada lote marcado, uma declaração por confrontante com a descrição da divisa comum (vértices, azimutes e distâncias), para assinatura do confrontante e de testemunhas.",
             PickerRows.Build(s, true), opts, "Gerar documento");
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
+        if (!GeorefGuard.Confirm(s, "A declaração de anuência")) return Result.Cancelled;
         var ctx = s.NewContext();
         var gen = new AnuenciaGenerator(ctx);
         bool vias = w.Option("vias");

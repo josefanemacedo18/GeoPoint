@@ -107,7 +107,7 @@ public sealed class CmdDesmembramento : CommandBase
         var op = Register(s, state, w);
         if (op is null) return Result.Failed;
         if (state.Sheets) CmdPranchas.GenerateForOperation(s, op, ask: true);
-        if (Ui.Confirm("Desmembramento registrado", "Deseja gerar o memorial descritivo do desmembramento agora?", "Gerar memorial", "Agora não"))
+        if (Ui.Confirm(ProcedureNames.Registered(op.Nome), $"Deseja gerar o memorial descritivo {ProcedureNames.WithArticle(op.Nome)} agora?", "Gerar memorial", "Agora não"))
             return CmdMemorial.Open(s, MemorialKind.Desmembramento, op);
         return Result.Succeeded;
     }
@@ -170,7 +170,7 @@ public sealed class CmdDesmembramento : CommandBase
             var extras = parent.ExtraVertices.Where(p => lot.Outer.Any(e => e.ToCurve().DistanceTo(p.ToVec()) <= EdgeSplitter.Tolerance)).ToList();
             foreach (var x in extras) if (!lot.ExtraVertices.Any(v => v.ToVec().DistanceTo(x.ToVec()) < 1e-6)) lot.ExtraVertices.Add(x);
             EdgeSplitter.Apply(lot);
-            lot.History.Add(new HistoryEntry { Description = $"Resultante do desmembramento de {parent.DisplayName}" + (lot.IsRemanescente ? " (remanescente)" : ""), Area = lot.ToRegion().Area });
+            lot.History.Add(new HistoryEntry { Description = $"Resultante {ProcedureNames.WithArticle(ProcedureNames.Resolve(OperationType.Desmembramento, st.Procedimento))} de {parent.DisplayName}" + (lot.IsRemanescente ? " (remanescente)" : ""), Area = lot.ToRegion().Area });
             children.Add(lot);
         }
         // Só o remanescente fica com a matrícula do lote original; os demais ficam sem matrícula.
@@ -181,6 +181,7 @@ public sealed class CmdDesmembramento : CommandBase
         var op = new OperationRecord
         {
             Type = OperationType.Desmembramento, ParentIds = { parent.Id }, ChildIds = children.Select(c => c.Id).ToList(), Notes = st.Notes,
+            Procedimento = ProcedureNames.Resolve(OperationType.Desmembramento, st.Procedimento),
             RemanescenteId = children.FirstOrDefault(c => c.IsRemanescente)?.Id ?? "",
         };
 
@@ -280,13 +281,14 @@ public sealed class CmdRemembramento : CommandBase
         result.EdgeInfos = ConfrontanteInheritance.Inherit(lots, result, Array.Empty<LotRecord>(), ctx);
         // O lote unido tem os seus próprios vértices: os pontos dos lotes antigos no meio das divisas saem.
         CollinearMerge.Apply(result, ctx);
-        result.History.Add(new HistoryEntry { Description = "Criado por remembramento de " + string.Join(", ", lots.Select(l => l.DisplayName)), Area = u.Area, Perimeter = result.ToRegion().Outer.Perimeter });
+        string proc = w.ProcedimentoValue;
+        result.History.Add(new HistoryEntry { Description = $"Criado por {proc.ToLowerInvariant()} de " + string.Join(", ", lots.Select(l => l.DisplayName)), Area = u.Area, Perimeter = result.ToRegion().Outer.Perimeter });
         foreach (var l in lots)
         {
             l.Status = LotStatus.Arquivado;
-            l.History.Add(new HistoryEntry { Description = $"Remembrado em {result.DisplayName} (arquivado)", Area = l.ToRegion().Area });
+            l.History.Add(new HistoryEntry { Description = $"{ProcedureNames.ParticipleMasculine(proc)} em {result.DisplayName} (arquivado)", Area = l.ToRegion().Area });
         }
-        var op = new OperationRecord { Type = OperationType.Remembramento, ParentIds = lots.Select(l => l.Id).ToList(), ChildIds = { result.Id }, Notes = w.NotesText };
+        var op = new OperationRecord { Type = OperationType.Remembramento, ParentIds = lots.Select(l => l.Id).ToList(), ChildIds = { result.Id }, Notes = w.NotesText, Procedimento = proc };
         s.Project.Lots.Add(result);
         s.Project.Operations.Add(op);
         ConfrontanteInheritance.Retarget(s.Project, lots.Select(l => l.Id).ToList(), new[] { result });
@@ -303,9 +305,9 @@ public sealed class CmdRemembramento : CommandBase
             t.Commit();
         }
         if (w.SheetsValue) CmdPranchas.GenerateForOperation(s, op, ask: true);
-        if (Ui.Confirm("Remembramento registrado",
+        if (Ui.Confirm(ProcedureNames.Registered(proc),
                 $"{string.Join(", ", lots.Select(l => l.DisplayName))} → {result.DisplayName} ({Fmt.N(u.Area, 2)} m²).\n\n" +
-                "As linhas das divisas internas continuam no desenho (nas pranchas da proposta elas ficam ocultas).\n\nDeseja gerar o memorial descritivo do remembramento agora?", "Gerar memorial", "Agora não"))
+                "As linhas das divisas internas continuam no desenho (nas pranchas da proposta elas ficam ocultas).\n\nDeseja gerar o memorial descritivo " + ProcedureNames.WithArticle(proc) + " agora?", "Gerar memorial", "Agora não"))
             return CmdMemorial.Open(s, MemorialKind.Remembramento, op);
         return Result.Succeeded;
     }

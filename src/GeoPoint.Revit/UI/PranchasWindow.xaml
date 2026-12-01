@@ -136,10 +136,12 @@
                         <TextBox Grid.Row="2" Grid.Column="1" x:Name="Prefix" ToolTip="Prefixo do número da prancha (ex.: GP → GP-01, GP-02...)."/>
                         <Label Grid.Row="3" Content="Coordenadas:"/>
                         <ComboBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" x:Name="Coords" SelectionChanged="Template_Changed"
-                                  ToolTip="Sistema das coordenadas da prancha: grade, tabela de coordenadas, chamada do ponto de referência e carimbo (Orientação).">
-                            <ComboBoxItem Content="Geográficas (latitude/longitude) – SIRGAS 2000"/>
-                            <ComboBoxItem Content="UTM (E, N) – SIRGAS 2000"/>
-                            <ComboBoxItem Content="O primeiro sistema do memorial (Configurações)"/>
+                                  ToolTip="Formato das coordenadas (o mesmo do Google Earth), em SIRGAS 2000. Vale para TUDO: pranchas, memoriais, planilhas e KML – o texto de cada vértice fica igual na prancha e no memorial.">
+                            <ComboBoxItem Content="Graus decimais (-6.455193°)"/>
+                            <ComboBoxItem Content="Graus, minutos, segundos (6°27'18.69&quot;S)"/>
+                            <ComboBoxItem Content="Graus, minutos decimais (6° 27.312'S)"/>
+                            <ComboBoxItem Content="UTM (23 M, 235247.00 m E, 9285855.00 m S)"/>
+                            <ComboBoxItem Content="MGRS (23MKN3524785855)"/>
                         </ComboBox>
                     </Grid>
                 </GroupBox>

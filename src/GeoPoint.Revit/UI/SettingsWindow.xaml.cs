@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -19,6 +20,86 @@ public partial class SettingsWindow : Window
     private readonly ObservableCollection<RuleProfile> _profiles;
     private RuleProfile? _editing;
     private bool _loadingProfile;
+
+    // ---- Formato das coordenadas (Google Earth)
+    private readonly Dictionary<CoordFormat, int> _coordDec = new();
+    private CoordFormat _coordFmt = CoordFormat.GrausMinutosSegundos;
+    private bool _fmtLoading;
+
+    private RadioButton FmtRadio(CoordFormat f) => f switch
+    {
+        CoordFormat.GrausDecimais => FmtGd,
+        CoordFormat.GrausMinutosDecimais => FmtGmd,
+        CoordFormat.Utm => FmtUtm,
+        CoordFormat.Mgrs => FmtMgrs,
+        _ => FmtGms,
+    };
+
+    private static int GeoCoordMaxDecimals(CoordFormat f) => f switch
+    {
+        CoordFormat.GrausDecimais => 9,
+        CoordFormat.GrausMinutosDecimais => 7,
+        CoordFormat.Utm => 4,
+        _ => 5,
+    };
+
+    private void CoordFmt_Changed(object sender, RoutedEventArgs e)
+    {
+        if (CoordDec is null) return;
+        // Guarda as casas do formato anterior antes de trocar.
+        if (!_fmtLoading && _coordFmt != CoordFormat.Mgrs && int.TryParse(CoordDec.Text.Trim(), out int d)) _coordDec[_coordFmt] = Math.Clamp(d, 0, GeoCoordMaxDecimals(_coordFmt));
+        _coordFmt = FmtGd.IsChecked == true ? CoordFormat.GrausDecimais
+            : FmtGmd.IsChecked == true ? CoordFormat.GrausMinutosDecimais
+            : FmtUtm.IsChecked == true ? CoordFormat.Utm
+            : FmtMgrs.IsChecked == true ? CoordFormat.Mgrs
+            : CoordFormat.GrausMinutosSegundos;
+        if (!_fmtLoading) ShowCoordFormat();
+    }
+
+    private void CoordDec_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_fmtLoading || CoordSample is null) return;
+        if (_coordFmt != CoordFormat.Mgrs && int.TryParse(CoordDec.Text.Trim(), out int d)) _coordDec[_coordFmt] = Math.Clamp(d, 0, GeoCoordMaxDecimals(_coordFmt));
+        UpdateCoordSample();
+    }
+
+    private void ShowCoordFormat()
+    {
+        _fmtLoading = true;
+        bool mgrs = _coordFmt == CoordFormat.Mgrs;
+        CoordDec.IsEnabled = !mgrs;
+        CoordDec.Text = mgrs ? "—" : (_coordDec.TryGetValue(_coordFmt, out int d) ? d : GeoText.DefaultDecimals(_coordFmt)).ToString();
+        CoordDecLabel.Content = _coordFmt switch
+        {
+            CoordFormat.GrausDecimais => "Casas decimais dos graus:",
+            CoordFormat.GrausMinutosDecimais => "Casas decimais dos minutos:",
+            CoordFormat.Utm => "Casas decimais (metros):",
+            CoordFormat.Mgrs => "Precisão: 1 m (fixa)",
+            _ => "Casas decimais dos segundos:",
+        };
+        _fmtLoading = false;
+        UpdateCoordSample();
+    }
+
+    /// <summary>Exemplo do formato escolhido num ponto de Tocantins (o mesmo do Google Earth).</summary>
+    private void UpdateCoordSample()
+    {
+        const double lat = -6.455193, lon = -47.393664;
+        int dec = _coordDec.TryGetValue(_coordFmt, out int d) ? d : GeoText.DefaultDecimals(_coordFmt);
+        bool westO = West?.SelectedIndex != 1;
+        try
+        {
+            var tm = new TransverseMercator(Ellipsoid.GRS80, -45, 0.9996, 500000, 10000000);
+            var p = tm.Forward(lat, lon);
+            CoordSample.Text = _coordFmt switch
+            {
+                CoordFormat.Utm => $"Exemplo:  Zona {GeoText.UtmZone(23, lat)}   {GeoText.UtmEast(p.E, dec)}   {GeoText.UtmNorth(p.N, true, dec)}",
+                CoordFormat.Mgrs => $"Exemplo:  {GeoText.Mgrs(23, lat, p.E, p.N)}",
+                _ => $"Exemplo:  Latitude {GeoText.Lat(lat, _coordFmt, dec)}   Longitude {GeoText.Lon(lon, _coordFmt, dec, westO)}",
+            };
+        }
+        catch { CoordSample.Text = ""; }
+    }
 
     public SettingsWindow(GeoPointSettings current)
     {
@@ -41,13 +122,17 @@ public partial class SettingsWindow : Window
         DecDist.Text = f.DistanceDecimals.ToString();
         DecArea.Text = f.AreaDecimals.ToString();
         DecPlane.Text = f.PlaneCoordDecimals.ToString();
-        DecGeo.Text = f.GeoSecondsDecimals.ToString();
         DecAz.Text = f.AzimuthSecondsDecimals.ToString();
         DecHa.Text = f.HectareDecimals.ToString();
         ZoneStyle.SelectedIndex = (int)f.ZoneStyle;
         West.SelectedIndex = f.WestAsO ? 0 : 1;
         Thousands.IsChecked = f.ThousandsSeparator;
-        DecimalDeg.IsChecked = f.GeoDecimalDegrees;
+        // Formato das coordenadas (como no Google Earth) e as casas de cada formato.
+        foreach (CoordFormat cf in Enum.GetValues(typeof(CoordFormat))) _coordDec[cf] = f.DecimalsOf(cf);
+        _fmtLoading = true;
+        FmtRadio(f.CoordFormat).IsChecked = true;
+        _fmtLoading = false;
+        ShowCoordFormat();
 
         var m = _s.Memorial;
         TemplatePath.Text = m.TemplatePath;
@@ -319,7 +404,11 @@ public partial class SettingsWindow : Window
         if (!ReadInt(DecDist, "Decimais de distância", 0, 6, out int dd)) return;
         if (!ReadInt(DecArea, "Decimais de área", 0, 6, out int da)) return;
         if (!ReadInt(DecPlane, "Decimais de coordenadas", 0, 6, out int dp)) return;
-        if (!ReadInt(DecGeo, "Decimais dos segundos (lat/long)", 0, 6, out int dg)) return;
+        if (_coordFmt != CoordFormat.Mgrs)
+        {
+            if (!ReadInt(CoordDec, "Casas decimais da coordenada", 0, GeoCoordMaxDecimals(_coordFmt), out int cdec)) return;
+            _coordDec[_coordFmt] = cdec;
+        }
         if (!ReadInt(DecAz, "Decimais dos segundos (azimute)", 0, 4, out int dz)) return;
         if (!ReadInt(DecHa, "Decimais em hectares", 0, 8, out int dh)) return;
         n.VertexPrefix = Prefix.Text;
@@ -327,11 +416,16 @@ public partial class SettingsWindow : Window
         n.StartRule = (StartVertexRule)Math.Max(0, StartRule.SelectedIndex);
         n.Clockwise = Direction.SelectedIndex != 1;
         n.ConfrontanteNome = (GeoPoint.Core.Settings.ConfrontanteNome)Math.Max(0, ConfName.SelectedIndex);
-        f.DistanceDecimals = dd; f.AreaDecimals = da; f.PlaneCoordDecimals = dp; f.GeoSecondsDecimals = dg; f.AzimuthSecondsDecimals = dz; f.HectareDecimals = dh;
+        f.DistanceDecimals = dd; f.AreaDecimals = da; f.PlaneCoordDecimals = dp; f.AzimuthSecondsDecimals = dz; f.HectareDecimals = dh;
         f.ZoneStyle = (ZoneLabelStyle)Math.Max(0, ZoneStyle.SelectedIndex);
         f.WestAsO = West.SelectedIndex != 1;
         f.ThousandsSeparator = Thousands.IsChecked == true;
-        f.GeoDecimalDegrees = DecimalDeg.IsChecked == true;
+        foreach (var kv in _coordDec) f.SetDecimals(kv.Key, kv.Value);
+        if (f.CoordFormat != _coordFmt)
+        {
+            f.CoordFormat = _coordFmt;
+            _s.SyncPrimaryWithFormat();   // prancha e memorial no sistema do formato (geográficas ou UTM SIRGAS 2000)
+        }
 
         var m = _s.Memorial;
         m.TemplatePath = TemplatePath.Text.Trim();

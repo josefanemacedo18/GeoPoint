@@ -171,7 +171,7 @@ public static class GisExport
                         w.WriteElementString("name", ctx.Settings.Naming.Numbering == VertexNumbering.Projeto ? v.Name : $"{v.Name} ({lot.DisplayName})");
                         var utm = v.Utm;
                         string desc = $"Latitude: {fmt.Lat(g.LatDeg)}<br/>Longitude: {fmt.Lon(g.LonDeg)}" +
-                                      (utm is { } u ? $"<br/>UTM {u.ZoneLabel}: E {fmt.Plane(u.East)} m, N {fmt.Plane(u.North)} m" : "");
+                                      (utm is { } u ? $"<br/>UTM {fmt.UtmZoneLabel(u)}: {fmt.UtmEast(u)}, {fmt.UtmNorth(u)}<br/>MGRS: {fmt.Mgrs(u)}" : "");
                         w.WriteStartElement("description"); w.WriteCData(desc); w.WriteEndElement();
                         w.WriteElementString("styleUrl", "#vertice");
                         w.WriteStartElement("Point");
