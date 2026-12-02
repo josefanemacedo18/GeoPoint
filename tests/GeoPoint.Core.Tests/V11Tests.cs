@@ -79,6 +79,7 @@ public class V11Tests
         var a = TestProjects.Rect(0, 0, 10, 30, "01");
         var b = TestProjects.Rect(10, 0, 10, 30, "02");
         var p = TestProjects.Project(a, b);
+        p.LotDataVersion = 2;   // projeto 1.12: dados só nos lotes (vizinhos sem proprietário)
         var via = new ViaRecord { Nome = "Rua E" };
         p.Vias.Add(via);
         a.EdgeInfos.Add(new EdgeInfo { MX = 5, MY = 0, Testada = true, Tipo = ConfrontanteTipo.Via, ViaId = via.Id });

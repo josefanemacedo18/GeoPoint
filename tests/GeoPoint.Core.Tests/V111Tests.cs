@@ -257,7 +257,7 @@ public class V111Tests
     [Fact]
     public void Owners_SeveralOwners_BecomeTheDocumentText()
     {
-        var info = new ProjectInfo();
+        var info = new LotRecord();
         info.SetOwners(new[]
         {
             new OwnerRecord { Nome = " Maria da Silva ", Documento = "000.000.000-00" },
@@ -280,19 +280,16 @@ public class V111Tests
     }
 
     [Fact]
-    public void Lot_WithoutOwnData_UsesThePropertyData()
+    public void Owners_AreOnlyTheLots()
     {
         var a = TestProjects.Rect(0, 0, 12, 30, "01");
         var p = TestProjects.Project(a);
-        Assert.False(a.HasOwnData);
-        Assert.Equal("Fulano de Tal", p.EffectiveOwner(a));
         a.SetOwners(new[] { new OwnerRecord { Nome = "Beltrano", Documento = "222" }, new OwnerRecord { Nome = "Ciclana" } });
-        Assert.True(a.HasOwnData);
         Assert.Equal("Beltrano e Ciclana", p.EffectiveOwner(a));
         Assert.Equal("222", p.EffectiveDocumento(a));
+        // Sem proprietário no lote: sem proprietário (não há outro lugar para esse dado).
         a.SetOwners(Array.Empty<OwnerRecord>());
-        Assert.False(a.HasOwnData);
-        Assert.Equal("Fulano de Tal", p.EffectiveOwner(a));
+        Assert.Equal("", p.EffectiveOwner(a));
     }
 
     [Fact]

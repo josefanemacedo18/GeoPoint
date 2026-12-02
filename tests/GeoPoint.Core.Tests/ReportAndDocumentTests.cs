@@ -76,7 +76,9 @@ public class ReportAndDocumentTests
     {
         var a = TestProjects.Rect(0, 0, 10, 30, "01");
         var b = TestProjects.Rect(10, 0, 10, 30, "02");
-        var ctx = TestProjects.Context(TestProjects.Project(a, b), s => s.Naming.Numbering = VertexNumbering.Projeto);
+        var pj = TestProjects.Project(a, b);
+        pj.LotDataVersion = 2;   // projeto 1.12: vizinhos sem proprietário aparecem pelo nome do lote
+        var ctx = TestProjects.Context(pj, s => s.Naming.Numbering = VertexNumbering.Projeto);
         var ra = ctx.Report(a);
         var shared = ra.Segments.Single(s => s.ConfrontanteAutomatico);
         Assert.Contains("02", shared.Confrontante);
@@ -97,7 +99,9 @@ public class ReportAndDocumentTests
         var oldA = TestProjects.Rect(30, 0, 10, 30, "A");
         var oldB = TestProjects.Rect(40, 0, 10, 30, "B");
         oldA.Status = oldB.Status = LotStatus.Arquivado;
-        var ctx = TestProjects.Context(TestProjects.Project(parent, a, b, oldA, oldB));
+        var pj = TestProjects.Project(parent, a, b, oldA, oldB);
+        pj.LotDataVersion = 2;   // projeto 1.12: vizinhos sem proprietário aparecem pelo nome do lote
+        var ctx = TestProjects.Context(pj);
         Assert.DoesNotContain(ctx.Report(parent).Segments, s => s.ConfrontanteAutomatico);
         Assert.Contains(ctx.Report(oldA).Segments, s => s.ConfrontanteAutomatico && s.Confrontante.Contains("B"));
         Assert.Contains(ctx.Report(a).Segments, s => s.ConfrontanteAutomatico && s.Confrontante.Contains("02"));
@@ -140,7 +144,10 @@ public class ReportAndDocumentTests
         var a = TestProjects.Rect(0, 0, 10, 30, "01");
         a.EdgeInfos.Add(new EdgeInfo { MX = 5, MY = 0, Confrontante = "Rua E", Testada = true });
         var b = TestProjects.Rect(10, 0, 10, 30, "02");
-        var ctx = TestProjects.Context(TestProjects.Project(a, b));
+        var pj = TestProjects.Project(a, b);
+        pj.LotDataVersion = 2;   // projeto 1.12: proprietário só no lote 01; o vizinho 02 aparece pelo nome do lote
+        a.SetOwners(new[] { new OwnerRecord { Nome = "Fulano de Tal", Documento = "000.000.000-00" } });
+        var ctx = TestProjects.Context(pj);
         var gen = new MemorialGenerator(ctx, new MemorialPhrases());
         var bytes = gen.Generate(new MemorialRequest { Kind = MemorialKind.Lotes, Lots = new() { a }, Date = new DateTime(2026, 7, 7) });
         var text = DocText(bytes, out var xml);

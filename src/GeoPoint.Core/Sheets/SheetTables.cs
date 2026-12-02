@@ -108,7 +108,7 @@ public sealed class SheetTable
             LotReport? r = null;
             try { r = ctx.Report(l); } catch { }
             total += r?.AreaLocal ?? 0;
-            string owner = string.IsNullOrWhiteSpace(l.Proprietario) ? ctx.Project.Info.Proprietario : l.Proprietario;
+            string owner = ctx.Project.EffectiveOwner(l);
             if (owner.Length > 40) owner = owner[..39] + "…";
             if (l.IsRemanescente) t.BoldRows.Add(t.Rows.Count);
             t.Rows.Add(new[] { l.DisplayName, r is null ? "–" : fmt.Number(r.AreaLocal, fmt.F.AreaDecimals), r is null ? "–" : fmt.DistanceValue(r.PerimeterLocal), owner });

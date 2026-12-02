@@ -416,9 +416,16 @@ public sealed class CmdAjuda : CommandBase
             s.Project.Buildings.Add(new BuildingRecord { FaseId = s.Project.Fase.Id, LotId = lots[1].Id, Nome = "Edificação 1", Pavimentos = 1, Outer = outer, SourceIds = outer.SelectMany(e => e.Src).Distinct().ToList() });
         }
         var info = s.Project.Info;
-        info.Proprietario = "Proprietário Exemplo"; info.Documento = "000.000.000-00"; info.Matricula = "0000";
-        info.Municipio = "Porto Franco"; info.UF = "MA"; info.Endereco = "Rua Exemplo, s/n"; info.Bairro = "Centro"; info.Cep = "65970-000";
+        info.Municipio = "Porto Franco"; info.UF = "MA"; info.Bairro = "Centro"; info.Cep = "65970-000";
         info.Situacao = "Regularização";
+        // Proprietário, matrícula e endereço são de cada lote.
+        for (int i = 0; i < lots.Count; i++)
+        {
+            lots[i].SetOwners(new[] { new OwnerRecord { Nome = "Proprietário Exemplo", Documento = "000.000.000-00" } });
+            lots[i].Matricula = $"000{i + 1}";
+            lots[i].Endereco = "Rua Exemplo, s/n";
+        }
+        s.Project.LotDataVersion = 2;
         s.Project.Reference = new GeoReferenceRecord
         {
             IsSet = true, AnchorX = 0, AnchorY = 0, AnchorLabel = "P-01 (exemplo)", Lat = -6.338400, Lon = -47.398700,

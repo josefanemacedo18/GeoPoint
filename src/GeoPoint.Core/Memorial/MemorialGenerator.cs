@@ -31,6 +31,7 @@ public sealed class MemorialGenerator
 {
     /// <summary>Memorial do lote unido por remembramento: não cita matrícula (nem histórico).</summary>
     private bool _noMatricula;
+    private bool _severalOwners;
 
     private readonly ProjectContext _ctx;
     private readonly MemorialPhrases _ph;
@@ -98,6 +99,8 @@ public sealed class MemorialGenerator
     {
         _warnings.Clear();
         _noMatricula = false;
+        // Lotes de proprietários diferentes no mesmo memorial: cada seção mostra o seu.
+        _severalOwners = req.Lots.Select(l => _ctx.Project.EffectiveOwner(l)).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
         if (req.Lots.Count == 0) throw new InvalidOperationException("Nenhum lote selecionado para o memorial.");
         var info = _ctx.Project.Info;
         var tech = _ctx.Settings.Technician;
@@ -253,9 +256,12 @@ public sealed class MemorialGenerator
             ? string.Join(", ", OperationParents(req).Select(o => o.Matricula).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct())
             : _noMatricula ? "" : _ctx.Project.EffectiveMatricula(main);
         values["CARTORIO"] = info.Cartorio;
-        values["INSCRICAO"] = info.InscricaoMunicipal;
-        values["CCIR"] = info.Ccir;
-        values["CAR"] = info.Car;
+        // Inscrição, CCIR e CAR: do lote principal (remembramento: os dos lotes originais).
+        IEnumerable<LotRecord> regLots = req.Kind == MemorialKind.Remembramento ? OperationParents(req) : new[] { main };
+        string Reg(Func<LotRecord, string> get) => string.Join(", ", regLots.Select(l => (get(l) ?? "").Trim()).Where(x => x.Length > 0).Distinct());
+        values["INSCRICAO"] = Reg(l => l.InscricaoMunicipal);
+        values["CCIR"] = Reg(l => l.Ccir);
+        values["CAR"] = Reg(l => l.Car);
         values["MUNICIPIO"] = info.Municipio;
         values["UF"] = info.UF;
         values["COMARCA"] = info.Comarca;
@@ -322,7 +328,7 @@ public sealed class MemorialGenerator
     private string AddressText(LotRecord lot)
     {
         var info = _ctx.Project.Info;
-        string addr = FirstNonEmpty(lot.Endereco, info.Endereco);
+        string addr = (lot.Endereco ?? "").Trim();
         if (!string.IsNullOrWhiteSpace(info.Bairro) && !addr.Contains(info.Bairro, StringComparison.OrdinalIgnoreCase))
             addr = string.IsNullOrWhiteSpace(addr) ? info.Bairro : $"{addr}, {info.Bairro}";
         return addr;
@@ -354,7 +360,7 @@ public sealed class MemorialGenerator
 
         var facts = new List<string> { $"Área: {AreaText(r)}", $"Perímetro: {_fmt.Distance(r.Perimeter(_ms.DistanceType))}" };
         if (!_noMatricula && _ctx.Project.EffectiveMatricula(lot) is { Length: > 0 } mat) facts.Add($"Matrícula: {mat}");
-        if (!string.IsNullOrWhiteSpace(lot.Proprietario) && lot.Proprietario != _ctx.Project.Info.Proprietario) facts.Add($"Proprietário: {lot.Proprietario}");
+        if (_severalOwners && _ctx.Project.EffectiveOwner(lot) is { Length: > 0 } own) facts.Add($"Proprietário: {own}");
         if (r.Testada > 0) facts.Add($"Testada: {_fmt.Distance(r.Testada)}");
         if (r.AreaDeducoes > 0) facts.Add($"Área líquida (descontadas {string.Join(", ", r.Deducoes.Select(d => d.Lot.DisplayName))}): {_fmt.Area(r.AreaLiquida)}");
         res.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Left, SpaceAfterPt = 6 }, new RunSpec(string.Join("; ", facts) + ".")));

@@ -71,13 +71,11 @@
                         </Grid>
                     </GroupBox>
 
-                    <GroupBox Header="Proprietário, matrícula e endereço">
+                    <GroupBox Header="Proprietário(s) e registro do lote">
                         <StackPanel>
-                            <TextBlock x:Name="InheritInfo" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,4"/>
-                            <CheckBox x:Name="OwnData" Content="Este lote tem dados próprios (proprietário, matrícula ou endereço diferentes dos Dados do Imóvel)"
-                                      Click="OwnData_Click"
-                                      ToolTip="Desmarcado: o lote usa os Dados do Imóvel (informados uma vez só). Marque só para o lote que é diferente – ex.: lote de outro dono, matrícula própria, endereço de outra rua."/>
-                            <Grid x:Name="OwnPanel" Margin="0,6,0,0">
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                       Text="Cada lote é um imóvel com a sua matrícula: estes dados ficam só aqui (não há outro lugar para eles). Lote de mesmo dono: use 'Copiar para outros lotes…' em vez de digitar de novo."/>
+                            <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="110"/>
                                     <ColumnDefinition Width="*"/>
@@ -86,25 +84,35 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition/><RowDefinition/>
+                                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                                 </Grid.RowDefinitions>
                                 <Label Grid.Row="0" Content="Proprietário(s):" VerticalAlignment="Top"/>
                                 <DockPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,2,0,4">
                                     <StackPanel DockPanel.Dock="Right" Margin="6,0,0,0">
-                                        <Button Content="+ Proprietário" Click="AddOwner_Click" Margin="0,0,0,4"/>
-                                        <Button Content="− Remover" Click="RemoveOwner_Click"/>
+                                        <Button Content="+ Proprietário" Click="AddOwner_Click" Margin="0,0,0,4" ToolTip="Mais um proprietário (coproprietário, cônjuge...)."/>
+                                        <Button Content="− Remover" Click="RemoveOwner_Click" Margin="0,0,0,4"/>
+                                        <Button Content="Copiar para outros lotes…" Click="CopyOwners_Click"
+                                                ToolTip="Copia os proprietários (com CPF/CNPJ) e o endereço deste lote para os outros lotes ativos da fase."/>
                                     </StackPanel>
                                     <DataGrid x:Name="OwnersGrid" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" Height="84" SelectionMode="Single">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Nome (vazio = o do imóvel)" Binding="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
+                                            <DataGridTextColumn Header="Nome" Binding="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
                                             <DataGridTextColumn Header="CPF/CNPJ" Binding="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </DockPanel>
                                 <Label Grid.Row="1" Grid.Column="0" Content="Matrícula:"/>
-                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="Matricula" ToolTip="Vazio = a dos Dados do Imóvel (lote resultante de operação: sem matrícula)."/>
-                                <Label Grid.Row="1" Grid.Column="3" Content="Endereço:"/>
-                                <TextBox Grid.Row="1" Grid.Column="4" x:Name="Endereco" ToolTip="Vazio = o dos Dados do Imóvel."/>
+                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="Matricula" ToolTip="Matrícula deste lote. Lote resultante de operação fica sem até o registro abrir a nova (o remanescente fica com a do original)."/>
+                                <Label Grid.Row="1" Grid.Column="3" Content="Inscrição municipal:"/>
+                                <TextBox Grid.Row="1" Grid.Column="4" x:Name="Inscricao" ToolTip="Cadastro imobiliário / IPTU deste lote."/>
+                                <Label Grid.Row="2" Grid.Column="0" Content="Endereço:"/>
+                                <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" x:Name="Endereco" ToolTip="Ex.: Rua E, nº 120. Bairro, município e CEP estão nos Dados do Imóvel."/>
+                                <Label Grid.Row="3" Grid.Column="0" Content="CCIR / CAR:"/>
+                                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Orientation="Horizontal">
+                                    <TextBox x:Name="Ccir" Width="150" ToolTip="CCIR (imóvel rural)"/>
+                                    <TextBox x:Name="Car" Width="220" Margin="6,2,0,2" ToolTip="CAR (imóvel rural)"/>
+                                    <TextBlock Style="{StaticResource Hint}" Text="  (imóvel rural)" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </Grid>
                         </StackPanel>
                     </GroupBox>

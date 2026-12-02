@@ -42,6 +42,7 @@ public class FaseTests
         var arch = TestProjects.Rect(50, 0, 10, 10, "99");
         arch.Status = LotStatus.Arquivado;
         var p = TestProjects.Project(a, b, arch);
+        p.LotDataVersion = 2;   // projeto 1.12: dados só nos lotes (vizinhos sem proprietário)
         var ctx = TestProjects.Context(p, st => st.Naming.Numbering = VertexNumbering.Projeto);
         var f0 = p.Fase;
         Assert.Equal(new[] { "P-01", "P-02", "P-03", "P-04" }, ctx.Report(a).Vertices.Select(v => v.Name).OrderBy(x => x));

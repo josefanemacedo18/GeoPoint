@@ -58,11 +58,20 @@ public sealed class SheetContent
             ? mats[0].Mat
             : string.Join("; ", mats.Where(x => x.Mat.Length > 0).Select(x => $"{Short(x.Lot)}: {x.Mat}"));
         c.Identificacao.Add(new("Matrícula", matr));
-        if (!string.IsNullOrWhiteSpace(info.InscricaoMunicipal)) c.Identificacao.Add(new("Inscrição municipal", info.InscricaoMunicipal));
+        // Inscrição, CCIR e CAR: de cada lote (um lote: o valor; vários: "Lote 01: …; Lote 02: …").
+        string PerLot(Func<LotRecord, string> get)
+        {
+            var xs = lots.Select(l => (Lot: l, V: (get(l) ?? "").Trim())).Where(x => x.V.Length > 0).ToList();
+            if (xs.Count == 0) return "";
+            return lots.Count == 1 || xs.Select(x => x.V).Distinct().Count() == 1 && xs.Count == lots.Count
+                ? xs[0].V
+                : string.Join("; ", xs.Select(x => $"{Short(x.Lot)}: {x.V}"));
+        }
+        if (PerLot(l => l.InscricaoMunicipal) is { Length: > 0 } insc) c.Identificacao.Add(new("Inscrição municipal", insc));
         if (string.Equals(info.TipoImovel, "Rural", StringComparison.OrdinalIgnoreCase))
         {
-            if (!string.IsNullOrWhiteSpace(info.Ccir)) c.Identificacao.Add(new("CCIR", info.Ccir));
-            if (!string.IsNullOrWhiteSpace(info.Car)) c.Identificacao.Add(new("CAR", info.Car));
+            if (PerLot(l => l.Ccir) is { Length: > 0 } ccir) c.Identificacao.Add(new("CCIR", ccir));
+            if (PerLot(l => l.Car) is { Length: > 0 } car) c.Identificacao.Add(new("CAR", car));
         }
 
         string procedimento = op is null ? (string.IsNullOrWhiteSpace(p.Situacao) ? info.Situacao : p.Situacao)
@@ -72,7 +81,7 @@ public sealed class SheetContent
         if (transcricao.Length > 0) c.Registro.Add(new("Transcrição", transcricao));
         if (!string.IsNullOrWhiteSpace(info.Cartorio)) c.Registro.Add(new("Cartório", info.Cartorio));
         c.Registro.Add(new("Município", string.Join("/", new[] { info.Municipio, info.UF }.Where(x => !string.IsNullOrWhiteSpace(x))).ToUpperInvariant()));
-        string endereco = lots.Select(l => l.Endereco).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? info.Endereco;
+        string endereco = lots.Select(l => l.Endereco).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "";
         if (!string.IsNullOrWhiteSpace(info.Bairro) && !endereco.Contains(info.Bairro, StringComparison.OrdinalIgnoreCase))
             endereco = string.Join(", ", new[] { endereco, info.Bairro }.Where(x => !string.IsNullOrWhiteSpace(x)));
         c.Registro.Add(new("Endereço", endereco.ToUpperInvariant()));
@@ -105,7 +114,7 @@ public sealed class SheetContent
         if (owners.Length > 0) c.Assinaturas.Add(new[] { owners.ToUpperInvariant(), "Proprietário(s)", "" });
 
         // Conferência antes de emitir.
-        if (owners.Length == 0) c.Pendencias.Add("Proprietário não informado (Dados do Imóvel ou Gerenciar Lotes).");
+        if (owners.Length == 0) c.Pendencias.Add("Proprietário não informado (Gerenciar Lotes).");
         foreach (var x in ownerList.Where(x => x.Doc.Length == 0))
         {
             c.Pendencias.Add($"CPF/CNPJ de {x.Owner} não informado ({string.Join(", ", x.Lots.Select(Short))}).");

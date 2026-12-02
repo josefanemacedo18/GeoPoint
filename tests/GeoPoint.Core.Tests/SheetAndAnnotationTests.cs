@@ -198,6 +198,7 @@ public class DesmembramentoFlowTests
         Info(p4, p5, new EdgeInfo { Confrontante = "Bemeval" });
         Info(p5, p1, new EdgeInfo { Confrontante = "Coité" });
         var project = TestProjects.Project(parent);
+        project.LotDataVersion = 2;   // projeto 1.12: dados só nos lotes (vizinhos sem proprietário)
         project.Vias.Add(via);
         var ctx = TestProjects.Context(project);
 

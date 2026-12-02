@@ -48,8 +48,9 @@ internal static class OpHelpers
 
     public static void InheritOwner(LotRecord target, LotRecord from)
     {
-        if (string.IsNullOrWhiteSpace(target.Proprietario)) target.Proprietario = from.Proprietario;
-        if (string.IsNullOrWhiteSpace(target.Documento)) target.Documento = from.Documento;
+        if (string.IsNullOrWhiteSpace(target.Proprietario)) target.CopyOwnersFrom(from);
+        else if (string.IsNullOrWhiteSpace(target.Documento) && string.Equals(target.Proprietario.Trim(), from.Proprietario.Trim(), StringComparison.OrdinalIgnoreCase))
+            target.Documento = from.Documento;
         if (string.IsNullOrWhiteSpace(target.Endereco)) target.Endereco = from.Endereco;
     }
 }
@@ -145,7 +146,7 @@ public sealed class CmdDesmembramento : CommandBase
 
         // 2) Lotes resultantes.
         var children = new List<LotRecord>();
-        string parentOwner = string.IsNullOrWhiteSpace(parent.Proprietario) ? s.Project.Info.Proprietario : parent.Proprietario;
+        string parentOwner = parent.Proprietario ?? "";
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
@@ -159,12 +160,11 @@ public sealed class CmdDesmembramento : CommandBase
             lot.Numero = lot.Nome;
             lot.Quadra = string.IsNullOrWhiteSpace(st.Quadra) ? parent.Quadra : st.Quadra!;
             lot.IsRemanescente = row.Remanescente;
-            lot.Proprietario = row.Proprietario.Trim();
-            if (lot.Proprietario == parentOwner || string.IsNullOrWhiteSpace(lot.Proprietario))
-            {
-                lot.Proprietario = parent.Proprietario;
-                if (string.IsNullOrWhiteSpace(lot.Documento)) lot.Documento = parent.Documento;
-            }
+            string rowOwner = row.Proprietario.Trim();
+            if (rowOwner == parentOwner.Trim() || rowOwner.Length == 0)
+                lot.CopyOwnersFrom(parent);   // mesmo(s) proprietário(s) do original, com o CPF/CNPJ de cada um
+            else if (rowOwner != lot.Proprietario.Trim())
+                lot.SetOwners(new[] { new OwnerRecord { Nome = rowOwner } });
             if (string.IsNullOrWhiteSpace(lot.Endereco)) lot.Endereco = parent.Endereco;
             // Vértices inseridos no original que caem sobre o novo lote.
             var extras = parent.ExtraVertices.Where(p => lot.Outer.Any(e => e.ToCurve().DistanceTo(p.ToVec()) <= EdgeSplitter.Tolerance)).ToList();
@@ -276,7 +276,7 @@ public sealed class CmdRemembramento : CommandBase
             Outer = u.Outer, Holes = u.Holes,
             ZFeet = first.ZFeet, SourceKind = first.SourceKind, SourceViewId = first.SourceViewId, SketchPlaneId = first.SketchPlaneId,
         };
-        if (w.ResultOwnerText.Length > 0) result.Proprietario = w.ResultOwnerText;
+        if (w.ResultOwnerText.Length > 0) result.SetOwners(new[] { new OwnerRecord { Nome = w.ResultOwnerText } });
         foreach (var l in lots) OpHelpers.InheritOwner(result, l);
         result.EdgeInfos = ConfrontanteInheritance.Inherit(lots, result, Array.Empty<LotRecord>(), ctx);
         // O lote unido tem os seus próprios vértices: os pontos dos lotes antigos no meio das divisas saem.

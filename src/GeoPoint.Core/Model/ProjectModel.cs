@@ -317,16 +317,23 @@ public sealed class LotRecord
     /// <summary>Lote remanescente de um desmembramento.</summary>
     public bool IsRemanescente { get; set; }
 
+    // Dados de cada lote (cada lote é um imóvel com a sua matrícula): só aqui, nunca nos Dados do Imóvel.
     public string Matricula { get; set; } = "";
-    /// <summary>Proprietário(s) próprio(s) do lote como texto (vazio = os dos Dados do Imóvel).</summary>
+    /// <summary>Proprietário(s) do lote como texto dos documentos (gerado da lista <see cref="Proprietarios"/>).</summary>
     public string Proprietario { get; set; } = "";
     public string Documento { get; set; } = "";
-    /// <summary>Proprietários próprios do lote (vazio = os dos Dados do Imóvel).</summary>
+    /// <summary>Proprietários do lote (um ou mais), com o CPF/CNPJ de cada um.</summary>
     public List<OwnerRecord> Proprietarios { get; set; } = new();
     public string Endereco { get; set; } = "";
+    /// <summary>Inscrição municipal (cadastro imobiliário / IPTU) do lote.</summary>
+    public string InscricaoMunicipal { get; set; } = "";
+    /// <summary>CCIR do imóvel rural (deste lote/matrícula).</summary>
+    public string Ccir { get; set; } = "";
+    /// <summary>CAR do imóvel rural (deste lote/matrícula).</summary>
+    public string Car { get; set; } = "";
     public string Observacoes { get; set; } = "";
 
-    /// <summary>Grava os proprietários próprios do lote (lista vazia = os do imóvel).</summary>
+    /// <summary>Grava os proprietários do lote (lista e texto).</summary>
     public void SetOwners(IEnumerable<OwnerRecord> list)
     {
         Proprietarios = Owners.Clean(list);
@@ -334,10 +341,8 @@ public sealed class LotRecord
         Documento = Owners.Documents(Proprietarios);
     }
 
-    /// <summary>O lote tem dados próprios (proprietário, CPF/CNPJ, matrícula ou endereço) diferentes dos Dados do Imóvel.</summary>
-    [JsonIgnore]
-    public bool HasOwnData => !string.IsNullOrWhiteSpace(Proprietario) || !string.IsNullOrWhiteSpace(Documento) ||
-                              !string.IsNullOrWhiteSpace(Matricula) || !string.IsNullOrWhiteSpace(Endereco);
+    /// <summary>Copia os proprietários de outro lote (lista, nomes e CPF/CNPJ).</summary>
+    public void CopyOwnersFrom(LotRecord other) => SetOwners(Owners.ForEdit(other.Proprietarios, other.Proprietario, other.Documento));
     public double? AreaTitulo { get; set; }
     public double? PerimetroTitulo { get; set; }
 
@@ -526,38 +531,40 @@ public static class Owners
             return list.Select(o => new OwnerRecord { Nome = o.Nome, Documento = o.Documento }).ToList();
         return string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(doc)
             ? new List<OwnerRecord>()
-            : new List<OwnerRecord> { new() { Nome = name.Trim(), Documento = (doc ?? "").Trim() } };
+            : new List<OwnerRecord> { new() { Nome = (name ?? "").Trim(), Documento = (doc ?? "").Trim() } };
     }
 }
 
+/// <summary>
+/// Dados comuns do processo e da localização (valem para todos os lotes). Desde a 1.12 proprietários, matrícula, endereço, inscrição
+/// municipal, CCIR e CAR são de cada lote (<see cref="LotRecord"/>): os campos deles aqui são só das versões anteriores e passam para
+/// os lotes ao abrir o projeto.
+/// </summary>
 public sealed class ProjectInfo
 {
-    /// <summary>Proprietário(s) como texto dos documentos (gerado da lista <see cref="Proprietarios"/>).</summary>
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Proprietario { get; set; } = "";
-    /// <summary>CPF/CNPJ como texto dos documentos (gerado da lista).</summary>
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Documento { get; set; } = "";
-    /// <summary>Proprietários do imóvel (um ou mais), com o CPF/CNPJ de cada um.</summary>
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public List<OwnerRecord> Proprietarios { get; set; } = new();
-
-    /// <summary>Grava a lista e o texto usado nos documentos.</summary>
-    public void SetOwners(IEnumerable<OwnerRecord> list)
-    {
-        Proprietarios = Owners.Clean(list);
-        Proprietario = Owners.Names(Proprietarios);
-        Documento = Owners.Documents(Proprietarios);
-    }
     public string Denominacao { get; set; } = "Lote Urbano";
     /// <summary>"Urbano" ou "Rural".</summary>
     public string TipoImovel { get; set; } = "Urbano";
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Endereco { get; set; } = "";
     public string Bairro { get; set; } = "";
     public string Municipio { get; set; } = "";
     public string UF { get; set; } = "";
     public string Comarca { get; set; } = "";
     public string Cartorio { get; set; } = "";
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Matricula { get; set; } = "";
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string InscricaoMunicipal { get; set; } = "";
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Ccir { get; set; } = "";
+    /// <summary>Até a 1.11 (passa para os lotes).</summary>
     public string Car { get; set; } = "";
     public string Finalidade { get; set; } = "";
     public string RrtArt { get; set; } = "";
@@ -862,35 +869,50 @@ public sealed class ParcelProject
     public OperationRecord? OperationOf(LotRecord lot) =>
         Operations.Where(o => o.ChildIds.Contains(lot.Id)).OrderByDescending(o => o.Date).FirstOrDefault();
 
-    /// <summary>
-    /// Matrícula do lote: a informada no lote; lotes resultantes de operação sem matrícula ficam sem
-    /// (no desmembramento só o remanescente recebe a do original); os demais usam a dos Dados do Imóvel.
-    /// </summary>
-    public string EffectiveMatricula(LotRecord lot) =>
-        !string.IsNullOrWhiteSpace(lot.Matricula) ? lot.Matricula.Trim() : IsOperationResult(lot) ? "" : (Info.Matricula ?? "").Trim();
+    /// <summary>Matrícula do lote (só o lote tem matrícula; lote resultante de operação sem matrícula fica sem).</summary>
+    public string EffectiveMatricula(LotRecord lot) => (lot.Matricula ?? "").Trim();
 
-    /// <summary>Proprietário do lote (vazio = o dos Dados do Imóvel).</summary>
-    public string EffectiveOwner(LotRecord lot) =>
-        !string.IsNullOrWhiteSpace(lot.Proprietario) ? lot.Proprietario.Trim() : (Info.Proprietario ?? "").Trim();
+    /// <summary>Proprietário(s) do lote.</summary>
+    public string EffectiveOwner(LotRecord lot) => (lot.Proprietario ?? "").Trim();
 
-    /// <summary>CPF/CNPJ do proprietário: o do lote; o dos Dados do Imóvel só quando o proprietário é o mesmo.</summary>
-    public string EffectiveDocumento(LotRecord lot)
-    {
-        if (!string.IsNullOrWhiteSpace(lot.Documento)) return lot.Documento.Trim();
-        bool sameOwner = string.IsNullOrWhiteSpace(lot.Proprietario) ||
-                         string.Equals(lot.Proprietario.Trim(), (Info.Proprietario ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
-        return sameOwner ? (Info.Documento ?? "").Trim() : "";
-    }
+    /// <summary>CPF/CNPJ do(s) proprietário(s) do lote.</summary>
+    public string EffectiveDocumento(LotRecord lot) => (lot.Documento ?? "").Trim();
+
+    /// <summary>Proprietário do lote vizinho para o nome do confrontante (vazio = desconhecido: aparece o nome do lote).</summary>
+    public string ConfrontanteOwner(LotRecord nb) => (nb.Proprietario ?? "").Trim();
+
+    /// <summary>Versão dos dados dos lotes: 2 = proprietários, matrícula, endereço, inscrição, CCIR e CAR nos lotes (1.12).</summary>
+    public int LotDataVersion { get; set; }
 
     /// <summary>
-    /// Proprietário do lote vizinho para o nome do confrontante: o informado no lote; lotes do mesmo processo
-    /// (resultantes ou originais de uma operação) usam o dos Dados do Imóvel; vazio = desconhecido.
+    /// 1.12: os dados que eram do imóvel passam para os lotes, valendo exatamente como valiam: cada lote sem o dado recebe o que
+    /// estava nos Dados do Imóvel (lote resultante de operação sem matrícula continua sem matrícula, inscrição, CCIR e CAR).
     /// </summary>
-    public string ConfrontanteOwner(LotRecord nb)
+    public void MigrateLotData()
     {
-        if (!string.IsNullOrWhiteSpace(nb.Proprietario)) return nb.Proprietario.Trim();
-        bool family = IsOperationResult(nb) || Operations.Any(o => o.ParentIds.Contains(nb.Id));
-        return family ? (Info.Proprietario ?? "").Trim() : "";
+        if (LotDataVersion >= 2) return;
+        var info = Info ?? new ProjectInfo();
+        string infoOwner = (info.Proprietario ?? "").Trim(), infoDoc = (info.Documento ?? "").Trim();
+        foreach (var lot in Lots)
+        {
+            bool opResult = IsOperationResult(lot);
+            if (string.IsNullOrWhiteSpace(lot.Proprietario))
+            {
+                if (infoOwner.Length > 0 || infoDoc.Length > 0)
+                    lot.SetOwners(Owners.ForEdit(info.Proprietarios, infoOwner, infoDoc));
+            }
+            else if (string.IsNullOrWhiteSpace(lot.Documento) && string.Equals(lot.Proprietario.Trim(), infoOwner, StringComparison.OrdinalIgnoreCase))
+                lot.Documento = infoDoc;
+            if (string.IsNullOrWhiteSpace(lot.Endereco)) lot.Endereco = (info.Endereco ?? "").Trim();
+            if (!opResult)
+            {
+                if (string.IsNullOrWhiteSpace(lot.Matricula)) lot.Matricula = (info.Matricula ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(lot.InscricaoMunicipal)) lot.InscricaoMunicipal = (info.InscricaoMunicipal ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(lot.Ccir)) lot.Ccir = (info.Ccir ?? "").Trim();
+                if (string.IsNullOrWhiteSpace(lot.Car)) lot.Car = (info.Car ?? "").Trim();
+            }
+        }
+        LotDataVersion = 2;
     }
 
     /// <summary>Fase ativa (cria a Fase 0 e migra dados antigos quando necessário).</summary>
@@ -915,6 +937,8 @@ public sealed class ParcelProject
                 f = Fases.OrderBy(x => x.Numero).First();
                 ActiveFaseId = f.Id;
             }
+            // 1.12: proprietários, matrícula, endereço, inscrição, CCIR e CAR passam dos Dados do Imóvel para os lotes.
+            MigrateLotData();
             // 1.11: a situação é só de cada fase (saiu dos Dados do Imóvel): a fase sem situação recebe a que estava no imóvel.
             foreach (var x in Fases) if (string.IsNullOrWhiteSpace(x.Situacao) && !string.IsNullOrWhiteSpace(Info?.Situacao)) x.Situacao = Info!.Situacao;
             // Lotes e operações sem fase (dados antigos ou recém-criados) pertencem à fase ativa.

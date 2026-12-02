@@ -237,14 +237,16 @@ public partial class LotManagerWindow : Window
             Uso.SelectedValue = lot.Uso;
             AreaTitulo.Text = lot.AreaTitulo is double t ? Fmt.Raw(t, 4) : "";
             Observacoes.Text = lot.Observacoes;
-            // Proprietário, matrícula e endereço: os dos Dados do Imóvel (um lugar só) ou, marcando a opção, os próprios do lote.
+            // Proprietário(s) e registro: só do lote (cada lote é um imóvel com a sua matrícula).
             Matricula.Text = lot.Matricula;
+            Inscricao.Text = lot.InscricaoMunicipal;
             Endereco.Text = lot.Endereco;
+            Ccir.Text = lot.Ccir;
+            Car.Text = lot.Car;
+            if (OwnersGrid.ItemsSource is null) OwnersGrid.ItemsSource = _owners;
             _owners.Clear();
             foreach (var o in Owners.ForEdit(lot.Proprietarios, lot.Proprietario, lot.Documento)) _owners.Add(o);
             if (_owners.Count == 0) _owners.Add(new OwnerRecord());
-            OwnData.IsChecked = lot.HasOwnData;
-            ShowOwnData();
             Sentido.SelectedIndex = lot.Clockwise is null ? 0 : lot.Clockwise == true ? 1 : 2;
             History.Text = string.Join(Environment.NewLine, lot.History.OrderByDescending(h => h.Date).Take(12)
                 .Select(h => $"{h.Date:dd/MM/yyyy HH:mm} – {h.Description} (área {Fmt.N(h.Area, 2)} m²)"));
@@ -366,25 +368,6 @@ public partial class LotManagerWindow : Window
     // ---- Dados próprios do lote (proprietários, matrícula, endereço)
     private readonly System.Collections.ObjectModel.ObservableCollection<OwnerRecord> _owners = new();
 
-    private void OwnData_Click(object sender, RoutedEventArgs e) => ShowOwnData();
-
-    private void ShowOwnData()
-    {
-        if (OwnersGrid.ItemsSource is null) OwnersGrid.ItemsSource = _owners;
-        bool own = OwnData.IsChecked == true;
-        OwnPanel.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
-        var info = _project.Info;
-        var lot = _current;
-        string mat = lot is not null && _project.IsOperationResult(lot) && string.IsNullOrWhiteSpace(lot.Matricula)
-            ? "sem matrícula (lote resultante de operação)"
-            : string.IsNullOrWhiteSpace(info.Matricula) ? "—" : info.Matricula;
-        InheritInfo.Text = own
-            ? "Dados só deste lote. Campo vazio = o dos Dados do Imóvel."
-            : $"Usa os Dados do Imóvel – proprietário: {(string.IsNullOrWhiteSpace(info.Proprietario) ? "—" : info.Proprietario)}" +
-              (string.IsNullOrWhiteSpace(info.Documento) ? "" : $" ({info.Documento})") +
-              $"; matrícula: {mat}; endereço: {(string.IsNullOrWhiteSpace(info.Endereco) ? "—" : info.Endereco)}.";
-    }
-
     private void AddOwner_Click(object sender, RoutedEventArgs e)
     {
         OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
@@ -398,6 +381,32 @@ public partial class LotManagerWindow : Window
         OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
         if (OwnersGrid.SelectedItem is OwnerRecord o) _owners.Remove(o);
         if (_owners.Count == 0) _owners.Add(new OwnerRecord());
+    }
+
+    /// <summary>Copia os proprietários e o endereço deste lote para os outros lotes ativos da fase (mesmo dono: sem digitar de novo).</summary>
+    private void CopyOwners_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null || !CommitFields()) return;
+        var src = _current;
+        if (string.IsNullOrWhiteSpace(src.Proprietario)) { Fmt.Msg("Informe primeiro o(s) proprietário(s) deste lote."); return; }
+        var others = _project.PhaseLots.Where(l => l != src && l.Status == LotStatus.Ativo).ToList();
+        if (others.Count == 0) { Fmt.Msg("Não há outros lotes ativos nesta fase."); return; }
+        var empty = others.Where(l => string.IsNullOrWhiteSpace(l.Proprietario)).ToList();
+        var res = MessageBox.Show(
+            $"Copiar os proprietários de {src.DisplayName} ({src.Proprietario})" + (src.Endereco.Length > 0 ? $" e o endereço ({src.Endereco})" : "") + "\n\n" +
+            $"Sim: só para os lotes sem proprietário ({empty.Count}).\nNão: para todos os outros lotes ativos da fase ({others.Count}), substituindo.\n\n" +
+            "Matrícula, inscrição, CCIR e CAR não são copiados (são de cada lote).",
+            "GeoPoint – Copiar para outros lotes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (res == MessageBoxResult.Cancel) return;
+        var targets = res == MessageBoxResult.Yes ? empty : others;
+        foreach (var l in targets)
+        {
+            l.CopyOwnersFrom(src);
+            if (src.Endereco.Length > 0 && (res == MessageBoxResult.No || string.IsNullOrWhiteSpace(l.Endereco))) l.Endereco = src.Endereco;
+            l.Modified = DateTime.Now;
+        }
+        Fmt.Msg($"Copiado para {targets.Count} lote(s).");
+        RefreshReport();
     }
 
     /// <summary>Aplica os campos editados ao lote atual.</summary>
@@ -420,26 +429,13 @@ public partial class LotManagerWindow : Window
         l.Numero = l.Nome;
         l.Quadra = Quadra.Text.Trim();
         if (Uso.SelectedValue is LotUse u) l.Uso = u;
-        if (OwnData.IsChecked == true)
-        {
-            OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
-            // Igual ao dado do imóvel = herda (fica vazio no lote; muda junto se o imóvel mudar).
-            string Own(string v, string projectValue) => v.Trim() == (projectValue ?? "").Trim() ? "" : v.Trim();
-            // Lote resultante de operação guarda a matrícula como digitada (o remanescente fica com a do original).
-            l.Matricula = _project.IsOperationResult(l) ? Matricula.Text.Trim() : Own(Matricula.Text, _project.Info.Matricula);
-            var owners = Owners.Clean(_owners);
-            if (Owners.Names(owners) == (_project.Info.Proprietario ?? "").Trim() && Owners.Documents(owners) == (_project.Info.Documento ?? "").Trim())
-                owners.Clear();
-            l.SetOwners(owners);
-            l.Endereco = Own(Endereco.Text, _project.Info.Endereco);
-        }
-        else
-        {
-            // Sem dados próprios: usa os Dados do Imóvel (lote resultante de operação fica sem matrícula).
-            l.Matricula = "";
-            l.SetOwners(Array.Empty<OwnerRecord>());
-            l.Endereco = "";
-        }
+        OwnersGrid.CommitEdit(); OwnersGrid.CommitEdit();
+        l.SetOwners(_owners);
+        l.Matricula = Matricula.Text.Trim();
+        l.InscricaoMunicipal = Inscricao.Text.Trim();
+        l.Endereco = Endereco.Text.Trim();
+        l.Ccir = Ccir.Text.Trim();
+        l.Car = Car.Text.Trim();
         l.AreaTitulo = area;
         l.Observacoes = Observacoes.Text.Trim();
         l.Modified = DateTime.Now;

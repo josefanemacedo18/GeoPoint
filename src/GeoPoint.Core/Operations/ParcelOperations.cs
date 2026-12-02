@@ -39,7 +39,14 @@ public static class ParcelOperations
     {
         string parentMat = p.EffectiveMatricula(parent);
         foreach (var c in children)
-            if (c.IsRemanescente && string.IsNullOrWhiteSpace(c.Matricula)) c.Matricula = parentMat;
+        {
+            if (!c.IsRemanescente) continue;
+            if (string.IsNullOrWhiteSpace(c.Matricula)) c.Matricula = parentMat;
+            // O remanescente continua sendo o imóvel original: mesma inscrição municipal, CCIR e CAR.
+            if (string.IsNullOrWhiteSpace(c.InscricaoMunicipal)) c.InscricaoMunicipal = parent.InscricaoMunicipal;
+            if (string.IsNullOrWhiteSpace(c.Ccir)) c.Ccir = parent.Ccir;
+            if (string.IsNullOrWhiteSpace(c.Car)) c.Car = parent.Car;
+        }
     }
 
     public static UnionResult Union(IReadOnlyList<LotRecord> lots, double tolerance = 0.001)

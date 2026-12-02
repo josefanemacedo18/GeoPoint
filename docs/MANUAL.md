@@ -433,10 +433,11 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
    **Importar Pontos** (KML/KMZ, planilha ou coordenadas coladas) e ligue os pontos, ou **Gerar Lote** pelo formato.
    Também é possível usar linhas de um **CAD vinculado/importado** (DWG/DXF) ou um **PDF** importado como base para traçar.
 2. **Reconhecer Lotes** – selecione as linhas e clique dentro de cada lote (ou crie todos de uma vez).
-3. **Dados do Imóvel** – proprietário(s) com CPF/CNPJ, matrícula, município, UF, **CEP**, cartório, RRT/ART e perfil urbanístico.
-   É o **único lugar** desses dados. Os lotes usam esses dados; só o lote diferente recebe os próprios no *Gerenciar Lotes*
-   (opção *Este lote tem dados próprios*).
-4. **Gerenciar Lotes** – nome/número, quadra, uso, **confrontantes** e **testadas**.
+3. **Dados do Imóvel** – só o que é comum a todos os lotes: denominação, tipo, bairro, município, UF, **CEP**, comarca, cartório,
+   finalidade, RRT/ART e perfil urbanístico.
+4. **Gerenciar Lotes** – tudo o que é de cada lote: nome/número, quadra, uso, **proprietário(s) com CPF/CNPJ**, **matrícula**,
+   **inscrição municipal**, **endereço**, CCIR/CAR (rural), área do título, **confrontantes** e **testadas**.
+   Nenhum dado aparece nas duas janelas.
 5. **Definir Referência** – coordenada de **um** vértice (Google Maps/Earth, QGIS, GPS ou UTM).
 6. **Vias**, **Construção Existente**, **Anotar Lotes**, **Hachuras**.
 7. **Desmembramento** / **Remembramento** – com prévia; o original fica arquivado no histórico.
@@ -480,8 +481,13 @@ Prévia com medidas, área e perímetro; desenha linhas nativas, cadastra e anot
 
 **Gerenciar Lotes**
 - **Identificação do lote**: nome/número, quadra, uso, área do título e observações.
-- **Proprietário, matrícula e endereço**: os dos *Dados do Imóvel*. Marque *Este lote tem dados próprios* só no lote diferente; aí
-  aparecem os proprietários do lote (um ou mais, com CPF/CNPJ), a matrícula e o endereço. Campo vazio = o do imóvel.
+- **Proprietário(s) e registro do lote** (só aqui):
+  - proprietários (um ou mais, cada um com o seu CPF/CNPJ);
+  - **matrícula**, **inscrição municipal**, **endereço** e **CCIR/CAR** (rural).
+  Cada lote é um imóvel com a sua matrícula: num remembramento ou unificação cada lote original tem a sua, e o carimbo, a
+  transcrição e o memorial citam todas.
+- **Copiar para outros lotes…** – copia os proprietários (com CPF/CNPJ) e o endereço para os lotes sem proprietário ou para todos.
+  Matrícula, inscrição, CCIR e CAR não são copiados.
 - **Sentido** da descrição e **vértice inicial**.
 - Tabela de divisas: **tipo** do confrontante (*Texto / automático*, *Lote do projeto* ou *Via*), **lado** (automático pela testada
   ou fixo) e **testada**. Lote do projeto e via acompanham desmembramentos e remembramentos.
@@ -491,8 +497,9 @@ Prévia com medidas, área e perímetro; desenha linhas nativas, cadastra e anot
 
 **Fases** – ver acima.
 
-**Dados do Imóvel** – cabeçalho do memorial e do carimbo: proprietários (um ou mais), matrícula, endereço, cartório,
-**perfil urbanístico** etc. A **situação** do processo é de cada fase (comando *Fases*).
+**Dados do Imóvel** – dados comuns a todos os lotes: denominação, tipo, bairro, município, UF, CEP, comarca, cartório, finalidade,
+RRT/ART e **perfil urbanístico**. Proprietário, matrícula, inscrição, endereço, CCIR e CAR são de cada lote (*Gerenciar Lotes*).
+A **situação** do processo é de cada fase (comando *Fases*).
 
 ### Painel Georreferência
 
@@ -866,7 +873,7 @@ ou do INCRA/SIGEF.
 
 | Termo | No GeoPoint |
 |---|---|
-| **Lote** | Área fechada reconhecida a partir das linhas do desenho. Tem nome, quadra, uso, confrontantes, proprietário e matrícula (vazios usam os *Dados do Imóvel*). |
+| **Lote** | Área fechada reconhecida a partir das linhas do desenho. Tem nome, quadra, uso, confrontantes, proprietário(s), matrícula, inscrição municipal e endereço (só no lote). |
 | **Vértice** | Ponto do contorno do lote (P-01, P-02…). A numeração pode ser própria de cada lote (padrão) ou única no projeto. |
 | **Divisa** | Trecho do contorno entre dois vértices: tem distância, azimute (ou rumo) e confrontante. |
 | **Confrontante** | Quem está do outro lado da divisa: um lote do projeto (aparece o **proprietário**), uma via ou um nome digitado. |

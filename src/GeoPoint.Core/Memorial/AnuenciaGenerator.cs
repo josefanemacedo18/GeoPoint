@@ -79,7 +79,7 @@ public sealed class AnuenciaGenerator
         string owner = First(_ctx.Project.EffectiveOwner(lot), "________________________________");
         string ownerDoc = First(_ctx.Project.EffectiveDocumento(lot), "____________________");
         string matricula = First(_ctx.Project.EffectiveMatricula(lot), "________");
-        string endereco = First(lot.Endereco, info.Endereco, "________________________________");
+        string endereco = First(lot.Endereco, "________________________________");
         string cidade = string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : info.Municipio + (string.IsNullOrWhiteSpace(info.UF) ? "" : "/" + info.UF);
         string dataTxt = date is DateTime d ? ValueFormatter.DateLong(d) : "____ de ______________ de ______";
         string localData = (string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : info.Municipio + (string.IsNullOrWhiteSpace(info.UF) ? "" : " – " + info.UF)) + ", " + dataTxt;

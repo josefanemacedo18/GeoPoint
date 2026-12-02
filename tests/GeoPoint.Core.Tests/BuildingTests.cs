@@ -132,6 +132,7 @@ public class ConfrontanteOwnerTests
         a.ExtraVertices.Add(new PointDto { X = 10, Y = 30 });
         GeoPoint.Core.Topology.EdgeSplitter.Apply(a);
         var p = TestProjects.Project(a, b, c);
+        p.LotDataVersion = 2;   // projeto 1.12: dados só nos lotes (vizinhos sem proprietário)
         var ctx = TestProjects.Context(p);
         var names = ctx.Report(a).Segments.Select(s => s.Confrontante).ToList();
         Assert.Contains("Pedro Alves", names);                    // só o proprietário, sem lote/quadra

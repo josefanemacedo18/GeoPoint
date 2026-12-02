@@ -348,7 +348,7 @@ public partial class DesmembramentoWindow : Window
         // Linhas da tabela (edições preservadas por posição).
         var rules = _ctx.Rules;
         var numberer = new Commands.NumbererPublic(StartNumber.Text.Trim());
-        string parentOwner = string.IsNullOrWhiteSpace(parent.Proprietario) ? _project.Info.Proprietario : parent.Proprietario;
+        string parentOwner = parent.Proprietario ?? "";
         for (int i = 0; i < pieces.Count; i++)
         {
             var p = pieces[i];
