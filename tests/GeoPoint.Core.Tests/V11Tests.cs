@@ -97,7 +97,7 @@ public class V11Tests
         Assert.Contains("pela frente, confrontando com Avenida Brasil", text);
         Assert.Contains("pelos fundos, confrontando com Maria da Silva", text);
         Assert.Contains("pela lateral direita, confrontando com Lote 02", text);
-        Assert.Contains("Confrontações:", text);
+        Assert.Contains("CONFRONTAÇÕES", text);
     }
 
     [Fact]
@@ -203,7 +203,8 @@ public class AnuenciaTests
         Assert.Contains("Jacy Rodrigues Aguiar", text);
         Assert.Contains("Fulano de Tal", text);
         Assert.DoesNotContain("Rua E (logradouro", text);
-        Assert.Single(xml.Descendants(Office.Wml.W + "br"), b => (string?)b.Attribute(Office.Wml.W + "type") == "page");
+        // Cada confrontante começa numa página nova (quebra antes do título).
+        Assert.Single(xml.Descendants(Office.Wml.W + "pageBreakBefore"));
     }
 }
 

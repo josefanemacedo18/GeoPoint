@@ -422,20 +422,45 @@ public static class SheetRenderer
             : new PText(new Vec2(x, r.Y1), string.Join("\n", lines), size, bold, h, PTextV.Top));
     }
 
+    /// <summary>
+    /// Campos do carimbo em duas colunas alinhadas: rótulo em negrito à esquerda e valor ao lado (o valor longo quebra dentro da
+    /// sua coluna). Reduz a letra até caber; com rótulo muito largo para o bloco, volta a "Rótulo: valor" em texto corrido.
+    /// </summary>
     private static void Fields(List<SheetPrim> res, PaperRect body, IReadOnlyList<SheetField> fields, SheetTextStyles st)
     {
         var inner = new PaperRect(body.X0 + 1.2, body.Y0 + 0.8, body.X1 - 1.2, body.Y1 - 0.9);
+        if (fields.Count == 0) return;
         double size = st.ValorMm;
-        List<string> lines;
         while (true)
         {
-            lines = new List<string>();
+            double labelW = fields.Max(f => AnnotationPlanner.TextWidth(f.Label + ":", size, true)) + size * 0.8;
+            bool columns = labelW <= inner.Width * 0.42;
+            var rows = new List<(string Label, List<string> Value)>();
+            int count = 0;
             foreach (var f in fields)
-                lines.AddRange(Wrap($"{f.Label}: {(string.IsNullOrWhiteSpace(f.Value) ? "—" : f.Value)}", inner.Width, size));
-            if (lines.Count * LineH(size) <= inner.Height || size <= 1.3) break;
+            {
+                string v = string.IsNullOrWhiteSpace(f.Value) ? "—" : f.Value;
+                var lines = columns ? Wrap(v, inner.Width - labelW, size) : Wrap($"{f.Label}: {v}", inner.Width, size);
+                rows.Add((f.Label, lines));
+                count += lines.Count;
+            }
+            if (count * LineH(size) <= inner.Height || size <= 1.3)
+            {
+                double y = inner.Y1;
+                foreach (var (label, lines) in rows)
+                {
+                    if (columns)
+                    {
+                        res.Add(new PText(new Vec2(inner.X0, y), label + ":", size, true, PTextH.Left, PTextV.Top));
+                        res.Add(new PText(new Vec2(inner.X0 + labelW, y), string.Join("\n", lines), size, false, PTextH.Left, PTextV.Top));
+                    }
+                    else res.Add(new PText(new Vec2(inner.X0, y), string.Join("\n", lines), size, false, PTextH.Left, PTextV.Top));
+                    y -= lines.Count * LineH(size);
+                }
+                return;
+            }
             size = Math.Round(size - 0.1, 2);
         }
-        res.Add(new PText(new Vec2(inner.X0, inner.Y1), string.Join("\n", lines), size, false, PTextH.Left, PTextV.Top));
     }
 
     private static void Quadro(List<SheetPrim> res, PaperRect body, IReadOnlyList<SheetField> fields, SheetTextStyles st)
@@ -596,6 +621,10 @@ public static class SheetRenderer
         double subSize = st.RotuloMm;
         var subLines = sub.Length > 0 ? Wrap(sub, inner.Width, subSize) : new List<string>();
         double size = st.TituloMm;
+        // O título numa linha só, se der reduzindo até 70% da letra; senão quebra (e reduz até caber).
+        double minOne = st.TituloMm * 0.7;
+        while (size > minOne && AnnotationPlanner.TextWidth(i.Content.Titulo, size, true) > inner.Width) size = Math.Round(size - 0.1, 2);
+        if (AnnotationPlanner.TextWidth(i.Content.Titulo, size, true) > inner.Width) size = st.TituloMm;
         List<string> tl;
         while (true)
         {

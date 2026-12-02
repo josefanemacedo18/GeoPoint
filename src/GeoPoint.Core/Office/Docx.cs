@@ -7,7 +7,24 @@ namespace GeoPoint.Core.Office;
 
 public enum ParaAlign { Left, Center, Right, Justify }
 
-public sealed record RunSpec(string Text, bool Bold = false, bool Italic = false, double? SizePt = null, bool Underline = false, string? Font = null);
+public sealed record RunSpec(string Text, bool Bold = false, bool Italic = false, double? SizePt = null, bool Underline = false, string? Font = null, string? Color = null, bool Caps = false);
+
+/// <summary>Cores e medidas do visual dos documentos do GeoPoint (memorial, anuência).</summary>
+public static class DocTheme
+{
+    /// <summary>Azul-escuro dos títulos.</summary>
+    public const string Ink = "1F3864";
+    /// <summary>Cinza do texto secundário (rodapé, legendas).</summary>
+    public const string Muted = "595959";
+    /// <summary>Fundo dos rótulos e cabeçalhos de tabela.</summary>
+    public const string LabelFill = "E8EEF7";
+    /// <summary>Fundo da faixa dos títulos de seção.</summary>
+    public const string BandFill = "DCE6F2";
+    /// <summary>Linhas das tabelas.</summary>
+    public const string Rule = "A6B4C8";
+    /// <summary>Largura útil da página A4 com as margens padrão (cm).</summary>
+    public const double TextWidthCm = 16.0;
+}
 
 public sealed class ParaSpec
 {
@@ -19,6 +36,12 @@ public sealed class ParaSpec
     public double LeftIndentCm { get; init; }
     public bool KeepNext { get; init; }
     public bool PageBreakBefore { get; init; }
+    /// <summary>Mantém as linhas do parágrafo na mesma página.</summary>
+    public bool KeepLines { get; init; }
+    /// <summary>Fundo do parágrafo (faixa), cor hexadecimal.</summary>
+    public string? Shade { get; init; }
+    /// <summary>Linha abaixo do parágrafo, cor hexadecimal.</summary>
+    public string? BorderBottom { get; init; }
 }
 
 public sealed class CellSpec
@@ -31,6 +54,9 @@ public sealed class CellSpec
     /// <summary>Cor de fundo hexadecimal (ex.: "D9D9D9").</summary>
     public string? Shade { get; }
     public int GridSpan { get; init; } = 1;
+    /// <summary>Tamanho próprio da letra da célula (pt).</summary>
+    public double? SizePt { get; init; }
+    public string? Color { get; init; }
 }
 
 /// <summary>Construção de elementos WordprocessingML (sem dependências externas).</summary>
@@ -48,6 +74,8 @@ public static class Wml
         if (r.Font is not null) rpr.Add(new XElement(W + "rFonts", new XAttribute(W + "ascii", r.Font), new XAttribute(W + "hAnsi", r.Font), new XAttribute(W + "cs", r.Font)));
         if (r.Bold) rpr.Add(new XElement(W + "b"), new XElement(W + "bCs"));
         if (r.Italic) rpr.Add(new XElement(W + "i"), new XElement(W + "iCs"));
+        if (r.Caps) rpr.Add(new XElement(W + "caps"));
+        if (r.Color is not null) rpr.Add(new XElement(W + "color", new XAttribute(W + "val", r.Color)));
         if (r.Underline) rpr.Add(new XElement(W + "u", new XAttribute(W + "val", "single")));
         if (r.SizePt is double s)
         {
@@ -78,7 +106,13 @@ public static class Wml
     {
         var ppr = new XElement(W + "pPr");
         if (p.KeepNext) ppr.Add(new XElement(W + "keepNext"));
+        if (p.KeepLines) ppr.Add(new XElement(W + "keepLines"));
         if (p.PageBreakBefore) ppr.Add(new XElement(W + "pageBreakBefore"));
+        if (p.BorderBottom is not null)
+            ppr.Add(new XElement(W + "pBdr", new XElement(W + "bottom", new XAttribute(W + "val", "single"), new XAttribute(W + "sz", "8"),
+                new XAttribute(W + "space", "4"), new XAttribute(W + "color", p.BorderBottom))));
+        if (p.Shade is not null)
+            ppr.Add(new XElement(W + "shd", new XAttribute(W + "val", "clear"), new XAttribute(W + "color", "auto"), new XAttribute(W + "fill", p.Shade)));
         ppr.Add(new XElement(W + "spacing",
             new XAttribute(W + "before", ((int)Math.Round(p.SpaceBeforePt * 20)).ToString()),
             new XAttribute(W + "after", ((int)Math.Round(p.SpaceAfterPt * 20)).ToString()),
@@ -116,9 +150,15 @@ public static class Wml
     public static XElement PageBreak() => new(W + "p", new XElement(W + "r", new XElement(W + "br", new XAttribute(W + "type", "page"))));
 
     /// <summary>Tabela com bordas simples. Larguras em cm (a soma deve caber na página).</summary>
-    public static XElement Table(IReadOnlyList<IReadOnlyList<CellSpec>> rows, IReadOnlyList<double> widthsCm, bool headerRepeat = true, double fontPt = 9)
+    /// <param name="keepTogether">Tabela inteira na mesma página quando couber (não deixa o cabeçalho sozinho no fim da página).</param>
+    /// <param name="borders">false = sem linhas (blocos de assinatura).</param>
+    public static XElement Table(IReadOnlyList<IReadOnlyList<CellSpec>> rows, IReadOnlyList<double> widthsCm, bool headerRepeat = true, double fontPt = 9,
+        bool keepTogether = true, bool borders = true, double cellPadTopPt = 1.5)
     {
-        XElement Border(string side) => new(W + side, new XAttribute(W + "val", "single"), new XAttribute(W + "sz", "4"), new XAttribute(W + "space", "0"), new XAttribute(W + "color", "808080"));
+        XElement Border(string side) => borders
+            ? new(W + side, new XAttribute(W + "val", "single"), new XAttribute(W + "sz", "4"), new XAttribute(W + "space", "0"), new XAttribute(W + "color", DocTheme.Rule))
+            : new(W + side, new XAttribute(W + "val", "nil"));
+        bool keep = keepTogether && rows.Count <= 30;
         var tbl = new XElement(W + "tbl",
             new XElement(W + "tblPr",
                 new XElement(W + "tblW", new XAttribute(W + "w", Twips(widthsCm.Sum())), new XAttribute(W + "type", "dxa")),
@@ -126,8 +166,10 @@ public static class Wml
                 new XElement(W + "tblBorders", Border("top"), Border("left"), Border("bottom"), Border("right"), Border("insideH"), Border("insideV")),
                 new XElement(W + "tblLayout", new XAttribute(W + "type", "fixed")),
                 new XElement(W + "tblCellMar",
-                    new XElement(W + "left", new XAttribute(W + "w", "57"), new XAttribute(W + "type", "dxa")),
-                    new XElement(W + "right", new XAttribute(W + "w", "57"), new XAttribute(W + "type", "dxa")))),
+                    new XElement(W + "top", new XAttribute(W + "w", ((int)Math.Round(cellPadTopPt * 20)).ToString()), new XAttribute(W + "type", "dxa")),
+                    new XElement(W + "left", new XAttribute(W + "w", "85"), new XAttribute(W + "type", "dxa")),
+                    new XElement(W + "bottom", new XAttribute(W + "w", ((int)Math.Round(cellPadTopPt * 20)).ToString()), new XAttribute(W + "type", "dxa")),
+                    new XElement(W + "right", new XAttribute(W + "w", "85"), new XAttribute(W + "type", "dxa")))),
             new XElement(W + "tblGrid", widthsCm.Select(w => new XElement(W + "gridCol", new XAttribute(W + "w", Twips(w))))));
 
         for (int ri = 0; ri < rows.Count; ri++)
@@ -146,8 +188,9 @@ public static class Wml
                 if (c.GridSpan > 1) tcPr.Add(new XElement(W + "gridSpan", new XAttribute(W + "val", c.GridSpan.ToString())));
                 if (c.Shade is not null) tcPr.Add(new XElement(W + "shd", new XAttribute(W + "val", "clear"), new XAttribute(W + "color", "auto"), new XAttribute(W + "fill", c.Shade)));
                 tcPr.Add(new XElement(W + "vAlign", new XAttribute(W + "val", "center")));
-                var para = Paragraph(new ParaSpec { Align = c.Align, SpaceAfterPt = 0, LineSpacing = 1.0 }, new RunSpec(c.Text, c.Bold, SizePt: fontPt));
-                if (!para.Elements(W + "r").Any()) para.Add(Run(new RunSpec("", SizePt: fontPt)));
+                var para = Paragraph(new ParaSpec { Align = c.Align, SpaceAfterPt = 0, LineSpacing = 1.0, KeepNext = keep && ri < rows.Count - 1 },
+                    new RunSpec(c.Text, c.Bold, SizePt: c.SizePt ?? fontPt, Color: c.Color));
+                if (!para.Elements(W + "r").Any()) para.Add(Run(new RunSpec("", SizePt: c.SizePt ?? fontPt)));
                 tr.Add(new XElement(W + "tc", tcPr, para));
             }
             tbl.Add(tr);
@@ -159,15 +202,19 @@ public static class Wml
 /// <summary>Pacote .docx mínimo (documento, estilos, configurações) – usado para gerar o modelo padrão.</summary>
 public static class DocxPackage
 {
-    public static byte[] Create(IEnumerable<XElement> body, string defaultFont = "Calibri", double defaultSizePt = 11, string title = "Memorial Descritivo")
+    /// <param name="footerText">Texto do rodapé (aceita marcadores {{…}}); vem seguido de "Página X de Y". null = sem rodapé.</param>
+    public static byte[] Create(IEnumerable<XElement> body, string defaultFont = "Calibri", double defaultSizePt = 11, string title = "Memorial Descritivo",
+        string? footerText = null)
     {
         var W = Wml.W;
+        bool hasFooter = footerText is not null;
         var doc = new XDocument(new XDeclaration("1.0", "UTF-8", "yes"),
             new XElement(W + "document",
                 new XAttribute(XNamespace.Xmlns + "w", W.NamespaceName),
                 new XAttribute(XNamespace.Xmlns + "r", Wml.R.NamespaceName),
                 new XElement(W + "body", body,
                     new XElement(W + "sectPr",
+                        hasFooter ? new XElement(W + "footerReference", new XAttribute(W + "type", "default"), new XAttribute(Wml.R + "id", "rId3")) : null,
                         new XElement(W + "pgSz", new XAttribute(W + "w", "11906"), new XAttribute(W + "h", "16838")),
                         new XElement(W + "pgMar", new XAttribute(W + "top", "1418"), new XAttribute(W + "right", "1134"), new XAttribute(W + "bottom", "1134"),
                             new XAttribute(W + "left", "1701"), new XAttribute(W + "header", "709"), new XAttribute(W + "footer", "709"), new XAttribute(W + "gutter", "0"))))));
@@ -199,13 +246,14 @@ public static class DocxPackage
                 new XElement(W + "compat", new XElement(W + "compatSetting",
                     new XAttribute(W + "name", "compatibilityMode"), new XAttribute(W + "uri", "http://schemas.microsoft.com/office/word"), new XAttribute(W + "val", "15")))));
 
-        const string contentTypes = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        string contentTypes = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
             "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
             "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
             "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
             "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
             "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>" +
             "<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>" +
+            (hasFooter ? "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" : "") +
             "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>" +
             "<Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>" +
             "</Types>";
@@ -215,10 +263,11 @@ public static class DocxPackage
             "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>" +
             "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\"/>" +
             "</Relationships>";
-        const string docRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+        string docRels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
             "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
             "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
             "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"settings.xml\"/>" +
+            (hasFooter ? "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" : "") +
             "</Relationships>";
         string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
         string core = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
@@ -238,10 +287,28 @@ public static class DocxPackage
             Put(zip, "word/document.xml", Serialize(doc));
             Put(zip, "word/styles.xml", Serialize(styles));
             Put(zip, "word/settings.xml", Serialize(settings));
+            if (hasFooter) Put(zip, "word/footer1.xml", Serialize(Footer(footerText!)));
             Put(zip, "docProps/core.xml", core);
             Put(zip, "docProps/app.xml", app);
         }
         return ms.ToArray();
+    }
+
+    /// <summary>Rodapé: texto, separador e "Página X de Y" (campos do Word), pequeno e cinza, com linha acima.</summary>
+    private static XDocument Footer(string text)
+    {
+        var W = Wml.W;
+        XElement R(string t) => Wml.Run(new RunSpec(t, SizePt: 8, Color: DocTheme.Muted));
+        XElement Field(string instr) => new(W + "fldSimple", new XAttribute(W + "instr", instr), R("1"));
+        var ppr = new XElement(W + "pPr",
+            new XElement(W + "pBdr", new XElement(W + "top", new XAttribute(W + "val", "single"), new XAttribute(W + "sz", "4"), new XAttribute(W + "space", "4"), new XAttribute(W + "color", DocTheme.Rule))),
+            new XElement(W + "spacing", new XAttribute(W + "before", "0"), new XAttribute(W + "after", "0")),
+            new XElement(W + "jc", new XAttribute(W + "val", "center")));
+        var p = new XElement(W + "p", ppr);
+        if (text.Length > 0) p.Add(R(text + "   •   "));
+        p.Add(R("Página "), Field(" PAGE "), R(" de "), Field(" NUMPAGES "));
+        return new XDocument(new XDeclaration("1.0", "UTF-8", "yes"),
+            new XElement(W + "ftr", new XAttribute(XNamespace.Xmlns + "w", W.NamespaceName), new XAttribute(XNamespace.Xmlns + "r", Wml.R.NamespaceName), p));
     }
 
     internal static string Serialize(XDocument d)

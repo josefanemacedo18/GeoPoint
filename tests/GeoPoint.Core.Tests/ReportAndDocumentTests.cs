@@ -162,7 +162,7 @@ public class ReportAndDocumentTests
         Assert.Matches("latitude \\d+°\\d\\d'\\d\\d\\.\\d\\d\"S", text);
         Assert.DoesNotContain("{{", text);
         Assert.DoesNotContain("MATRÍCULA:", text); // campo vazio removido
-        Assert.Contains("PROPRIETÁRIO(S):", text);
+        Assert.Contains("Proprietário(s)", text);   // quadro de identificação
         Assert.NotNull(xml);
     }
 

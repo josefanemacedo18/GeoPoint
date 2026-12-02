@@ -37,6 +37,8 @@ public sealed class AnuenciaGenerator
         {
             if (string.IsNullOrWhiteSpace(s.Confrontante)) continue;
             if (s.ConfrontanteTipo == ConfrontanteTipo.Via && !includeVias) continue;
+            // Testada com confrontante em texto é o logradouro (rua): não é pessoa que assina como confrontante.
+            if (s.Testada && s.ConfrontanteTipo == ConfrontanteTipo.Texto && !includeVias) continue;
             var key = s.ConfrontanteTipo switch
             {
                 ConfrontanteTipo.Lote when !string.IsNullOrWhiteSpace(s.ConfrontanteLotId) => "L:" + s.ConfrontanteLotId,
@@ -73,53 +75,71 @@ public sealed class AnuenciaGenerator
         var info = _ctx.Project.Info;
         var tech = _ctx.Settings.Technician;
         var body = new List<XElement>();
-        var title = new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 4 };
-        var text = new ParaSpec { Align = ParaAlign.Justify, SpaceAfterPt = 8, LineSpacing = 1.5 };
-        var center = new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 0 };
-        string owner = First(_ctx.Project.EffectiveOwner(lot), "________________________________");
+        var text = new ParaSpec { Align = ParaAlign.Justify, SpaceAfterPt = 4, LineSpacing = 1.25 };
+        const string blank = "______________________________";
+        string owner = First(_ctx.Project.EffectiveOwner(lot), blank);
         string ownerDoc = First(_ctx.Project.EffectiveDocumento(lot), "____________________");
         string matricula = First(_ctx.Project.EffectiveMatricula(lot), "________");
-        string endereco = First(lot.Endereco, "________________________________");
-        string cidade = string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : info.Municipio + (string.IsNullOrWhiteSpace(info.UF) ? "" : "/" + info.UF);
+        string endereco = First(lot.Endereco, blank);
+        string cidade = string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : info.Municipio + (string.IsNullOrWhiteSpace(info.UF) ? "" : " – " + info.UF);
         string dataTxt = date is DateTime d ? ValueFormatter.DateLong(d) : "____ de ______________ de ______";
-        string localData = (string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : info.Municipio + (string.IsNullOrWhiteSpace(info.UF) ? "" : " – " + info.UF)) + ", " + dataTxt;
-        var rep = _ctx.Report(lot);
+        string localData = (string.IsNullOrWhiteSpace(info.Municipio) ? "________________" : cidade) + ", " + dataTxt;
+        string tecnico = string.IsNullOrWhiteSpace(tech.Nome) ? "responsável técnico" : $"{tech.Nome}{(string.IsNullOrWhiteSpace(tech.Profissao) ? "" : ", " + tech.Profissao)}{(string.IsNullOrWhiteSpace(tech.Registro) ? "" : $", {tech.Conselho} {tech.Registro}")}";
+        var def = _ctx.Coords.HasGeoreference ? (_ctx.Settings.Memorial.CoordinateSystems.FirstOrDefault() ?? CrsDef.Utm()) : CrsDef.ProjectLocalDef();
+        static XElement Section(string t) => Wml.Paragraph(new ParaSpec { SpaceBeforePt = 8, SpaceAfterPt = 3, KeepNext = true, LineSpacing = 1.0 },
+            new RunSpec(t, true, SizePt: 9, Color: DocTheme.Ink));
 
         for (int gi = 0; gi < groups.Count; gi++)
         {
             var g = groups[gi];
-            if (gi > 0) body.Add(Wml.PageBreak());
-            body.Add(Wml.Paragraph(title, new RunSpec("DECLARAÇÃO DE ANUÊNCIA DE CONFRONTANTE", true, SizePt: 14)));
-            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 14 }, new RunSpec("(concordância de limites e confrontações)", Italic: true, SizePt: 10)));
+            // Título
+            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 2, LineSpacing = 1.0, PageBreakBefore = gi > 0 },
+                new RunSpec("DECLARAÇÃO DE ANUÊNCIA DE CONFRONTANTE", true, SizePt: 15, Color: DocTheme.Ink)));
+            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 12, LineSpacing = 1.0, BorderBottom = DocTheme.Ink },
+                new RunSpec("Concordância de limites e confrontações", Italic: true, SizePt: 10, Color: DocTheme.Muted)));
 
-            string confName = g.Lote is { } nl && !string.IsNullOrWhiteSpace(nl.Proprietario) ? nl.Proprietario : (g.Tipo == ConfrontanteTipo.Texto ? g.Nome : "________________________________");
+            string confName = g.Lote is { } nl && !string.IsNullOrWhiteSpace(nl.Proprietario) ? nl.Proprietario : (g.Tipo == ConfrontanteTipo.Texto ? g.Nome : blank);
             string confDoc = g.Lote is { } dl && !string.IsNullOrWhiteSpace(dl.Documento) ? dl.Documento : "____________________";
             string confImovel = g.Tipo switch
             {
-                ConfrontanteTipo.Lote when g.Lote is not null => g.Lote.DisplayName + (_ctx.Project.EffectiveMatricula(g.Lote) is { Length: > 0 } gm ? $", matrícula nº {gm}" : ""),
+                ConfrontanteTipo.Lote when g.Lote is not null => g.Lote.DisplayName + (_ctx.Project.EffectiveMatricula(g.Lote) is { Length: > 0 } gm ? $" – matrícula nº {gm}" : " – matrícula nº ________"),
                 ConfrontanteTipo.Via => $"{g.Nome} (logradouro público)",
-                _ => "imóvel confrontante, matrícula nº ________",
+                _ => "Imóvel confrontante – matrícula nº ________",
             };
-            string tecnico = string.IsNullOrWhiteSpace(tech.Nome) ? "responsável técnico" : $"{tech.Nome}{(string.IsNullOrWhiteSpace(tech.Profissao) ? "" : ", " + tech.Profissao)}{(string.IsNullOrWhiteSpace(tech.Registro) ? "" : $", {tech.Conselho} {tech.Registro}")}";
 
-            body.Add(Wml.Paragraph(text,
+            // Quadros: o imóvel e o confrontante
+            body.Add(Section("IMÓVEL OBJETO DO LEVANTAMENTO"));
+            body.Add(MemorialGenerator.InfoTable(new (string, string, bool)[]
+            {
+                ("Imóvel", lot.DisplayName, true), ("Matrícula", matricula, true),
+                ("Endereço", $"{endereco}, {cidade}", true),
+                ("Proprietário(s)", owner, true), ("CPF/CNPJ", ownerDoc, true),
+            }));
+            body.Add(Section("CONFRONTANTE"));
+            body.Add(MemorialGenerator.InfoTable(new (string, string, bool)[]
+            {
+                ("Nome", confName, true), ("CPF/CNPJ", confDoc, true), ("Imóvel", confImovel, true),
+            }));
+
+            // Declaração
+            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Justify, SpaceBeforePt = 10, SpaceAfterPt = 6, LineSpacing = 1.25 },
                 new RunSpec("Eu, "), new RunSpec(confName, true),
-                new RunSpec($", inscrito(a) no CPF/CNPJ sob o nº {confDoc}, na qualidade de proprietário(a) ou possuidor(a) do {confImovel}, confrontante do imóvel "),
+                new RunSpec(", acima qualificado(a), na qualidade de proprietário(a) ou possuidor(a) do imóvel confrontante, DECLARO, para os devidos fins de direito, " +
+                            "que concordo com os limites e as confrontações apurados no levantamento e no memorial descritivo do imóvel "),
                 new RunSpec(lot.DisplayName, true),
-                new RunSpec($", situado em {endereco}, {cidade}, matrícula nº {matricula}, de propriedade de "),
-                new RunSpec(owner, true),
-                new RunSpec($" (CPF/CNPJ {ownerDoc}), DECLARO, para os devidos fins de direito, que concordo com os limites e as confrontações apurados no levantamento e no memorial descritivo elaborados por {tecnico}, especialmente quanto à divisa comum entre os dois imóveis, assim descrita:")));
+                new RunSpec($", elaborados por {tecnico}, especialmente quanto à divisa comum entre os dois imóveis, assim descrita:")));
 
+            // Divisa comum
+            body.Add(Section("DIVISA COMUM"));
             var rows = new List<IReadOnlyList<CellSpec>>
             {
                 new List<CellSpec>
                 {
-                    new("Segmento", true, ParaAlign.Center, "D9E2F3"), new("Lado", true, ParaAlign.Center, "D9E2F3"),
-                    new(_fmt.F.AngleStyle == Settings.AngleStyle.Rumo ? "Rumo" : "Azimute", true, ParaAlign.Center, "D9E2F3"),
-                    new("Distância (m)", true, ParaAlign.Center, "D9E2F3"), new("Coordenadas inicial / final", true, ParaAlign.Center, "D9E2F3"),
+                    new("Segmento", true, ParaAlign.Center, DocTheme.LabelFill), new("Lado", true, ParaAlign.Center, DocTheme.LabelFill),
+                    new(_fmt.F.AngleStyle == Settings.AngleStyle.Rumo ? "Rumo" : "Azimute", true, ParaAlign.Center, DocTheme.LabelFill),
+                    new("Distância (m)", true, ParaAlign.Center, DocTheme.LabelFill), new("Coordenadas do início e do fim", true, ParaAlign.Center, DocTheme.LabelFill),
                 },
             };
-            var def = _ctx.Coords.HasGeoreference ? (_ctx.Settings.Memorial.CoordinateSystems.FirstOrDefault() ?? CrsDef.Utm()) : CrsDef.ProjectLocalDef();
             foreach (var s in g.Segments)
             {
                 string Coord(VertexReport v)
@@ -127,7 +147,7 @@ public sealed class AnuenciaGenerator
                     var c = _ctx.Coords.ToCrs(v.Internal, def);
                     if (c is null) return "–";
                     var (a, b) = _fmt.Columns(c.Value, def);
-                    return b.Length == 0 ? $"{v.Name}: {a}" : $"{v.Name}: {a}; {b}";
+                    return b.Length == 0 ? $"{v.Name}: {a}" : $"{v.Name}: {a}  {b}";
                 }
                 rows.Add(new List<CellSpec>
                 {
@@ -138,26 +158,48 @@ public sealed class AnuenciaGenerator
                     new(Coord(s.From) + "\n" + Coord(s.To), false, ParaAlign.Left),
                 });
             }
-            body.Add(Wml.Table(rows, new List<double> { 2.4, 2.4, 2.6, 2.4, 6.2 }, fontPt: 8.5));
-            body.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 6, SpaceAfterPt = 8 },
-                new RunSpec($"Extensão total da divisa comum: {_fmt.Distance(g.Length)}. Sistema de coordenadas: {def.ShortName(_ctx.Coords.AutoZone)}.", SizePt: 10)));
+            body.Add(Wml.Table(rows, new List<double> { 2.2, 2.4, 2.3, 2.1, 7.0 }, fontPt: 8.5, cellPadTopPt: 2));
+            body.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 4, SpaceAfterPt = 8, LineSpacing = 1.0 },
+                new RunSpec($"Extensão total da divisa comum: {_fmt.Distance(g.Length)}  •  Coordenadas: {def.ShortName(_ctx.Coords.AutoZone)}", SizePt: 8.5, Color: DocTheme.Muted)));
             body.Add(Wml.Paragraph(text, new RunSpec("Declaro, ainda, que não existe litígio, contestação ou ação judicial quanto aos limites acima descritos, autorizando a utilização desta declaração perante o Cartório de Registro de Imóveis, a Prefeitura Municipal e demais órgãos competentes.")));
-            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Right, SpaceBeforePt = 12, SpaceAfterPt = 36 }, new RunSpec(localData)));
+            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Right, SpaceBeforePt = 2, SpaceAfterPt = 0, KeepNext = true }, new RunSpec(localData)));
 
-            void Sign(string line1, string line2)
+            // Assinaturas em grade, sem linhas de tabela (confrontante e cônjuge; proprietário; testemunhas).
+            body.Add(SignatureGrid(new[]
             {
-                body.Add(Wml.Paragraph(center, new RunSpec("_______________________________________________")));
-                body.Add(Wml.Paragraph(center, new RunSpec(line1, true)));
-                body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 28 }, new RunSpec(line2, SizePt: 10)));
-            }
-            Sign(confName, $"Confrontante – CPF/CNPJ: {confDoc}");
-            body.Add(Wml.Paragraph(new ParaSpec { SpaceAfterPt = 18 }, new RunSpec("Cônjuge (se houver): _____________________________________  CPF: __________________", SizePt: 10)));
-            Sign(owner, $"Proprietário(a) do imóvel – CPF/CNPJ: {ownerDoc}");
-            body.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 6 }, new RunSpec("Testemunhas:", true, SizePt: 10)));
-            body.Add(Wml.Paragraph(new ParaSpec { SpaceAfterPt = 14 }, new RunSpec("1) ______________________________  CPF: ________________      2) ______________________________  CPF: ________________", SizePt: 10)));
-            body.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 4 }, new RunSpec("Reconhecer firma das assinaturas, quando exigido pelo cartório. Anexo: planta do imóvel.", Italic: true, SizePt: 9)));
+                (confName, $"Confrontante – CPF/CNPJ: {confDoc}"),
+                ("Cônjuge do confrontante (se houver)", "CPF: ____________________"),
+                (owner, $"Proprietário(s) do imóvel – CPF/CNPJ: {ownerDoc}"),
+                ("Cônjuge do proprietário (se houver)", "CPF: ____________________"),
+                ("Testemunha", "Nome: ________________________  CPF: _______________"),
+                ("Testemunha", "Nome: ________________________  CPF: _______________"),
+            }));
+            body.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 8, LineSpacing = 1.0 },
+                new RunSpec("Reconhecer firma das assinaturas, quando exigido pelo cartório. Anexo: planta do imóvel.", Italic: true, SizePt: 8.5, Color: DocTheme.Muted)));
         }
-        return DocxPackage.Create(body, "Calibri", 11, "Declaração de anuência de confrontantes");
+        return DocxPackage.Create(body, "Calibri", 11, "Declaração de anuência de confrontantes", footerText: $"Declaração de anuência de confrontante – {lot.DisplayName}");
+    }
+
+    /// <summary>Assinaturas em duas colunas: linha, nome em negrito e as linhas de baixo. Itens vazios deixam o espaço em branco.</summary>
+    private static XElement SignatureGrid(IReadOnlyList<(string Name, string Detail)> items)
+    {
+        var rows = new List<IReadOnlyList<CellSpec>>();
+        for (int i = 0; i < items.Count; i += 2)
+        {
+            var pair = items.Skip(i).Take(2).ToList();
+            CellSpec Cell(int k, Func<(string Name, string Detail), (string Text, bool Bold, double Size, string? Color)> f)
+            {
+                if (k >= pair.Count || pair[k].Name.Length == 0) return new CellSpec("");
+                var (t, b, sz, c) = f(pair[k]);
+                return new CellSpec(t, b, ParaAlign.Center) { SizePt = sz, Color = c };
+            }
+            // Espaço para assinar (linha vazia alta), depois a linha.
+            rows.Add(new List<CellSpec> { new("") { SizePt = 18 }, new(""), new("") });
+            rows.Add(new List<CellSpec> { Cell(0, _ => ("_________________________________", false, 10, DocTheme.Muted)), new(""), Cell(1, _ => ("_________________________________", false, 10, DocTheme.Muted)) });
+            rows.Add(new List<CellSpec> { Cell(0, x => (x.Name, true, 9.5, null)), new(""), Cell(1, x => (x.Name, true, 9.5, null)) });
+            rows.Add(new List<CellSpec> { Cell(0, x => (x.Detail, false, 8, DocTheme.Muted)), new(""), Cell(1, x => (x.Detail, false, 8, DocTheme.Muted)) });
+        }
+        return Wml.Table(rows, new List<double> { 7.7, 0.6, 7.7 }, headerRepeat: false, fontPt: 9, keepTogether: true, borders: false, cellPadTopPt: 0.5);
     }
 
     private static string First(params string?[] s) => s.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? "";

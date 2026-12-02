@@ -23,6 +23,48 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.12 – cada lote com a sua matrícula e documentos com visual novo
+
+**Dados de cada lote só no lote (nada repetido nos Dados do Imóvel)**
+- Ficam só no **Gerenciar Lotes**, porque cada lote é um imóvel com a sua matrícula:
+  - **proprietário(s)** com CPF/CNPJ;
+  - **matrícula** e **inscrição municipal**;
+  - **endereço**;
+  - **CCIR/CAR** (rural).
+  Num remembramento ou unificação, cada lote original tem a sua matrícula, e o carimbo, a transcrição e o memorial citam todas.
+- Os **Dados do Imóvel** ficam só com o que é comum: denominação, tipo, bairro, município, UF, CEP, comarca, cartório, finalidade,
+  RRT/ART e perfil urbanístico.
+- **Copiar para outros lotes…** (Gerenciar Lotes) – lote de mesmo dono sem digitar de novo. Copia os proprietários e o endereço;
+  matrícula, inscrição, CCIR e CAR não são copiados.
+- **Projetos antigos:** ao abrir, os dados que estavam nos Dados do Imóvel passam para os lotes, valendo como valiam. Lote resultante
+  de operação continua sem matrícula e sem inscrição até o registro abrir as novas. No desmembramento, o remanescente fica com a
+  matrícula, a inscrição, o CCIR e o CAR do original.
+- Lote do projeto com proprietário aparece pelo nome do dono como confrontante; sem proprietário, pelo nome do lote. Para usar sempre
+  o nome do lote, escolha *Configurações › Vértices e formatos › Confrontante (lote do projeto)*.
+
+**Memorial descritivo com visual novo**
+- Título e subtítulo com linha. Os dados vêm num **quadro de identificação** (rótulo e valor), só com os campos preenchidos.
+- Seções em faixa azul-clara e subtítulos com linha. Texto justificado com entrelinha menor.
+- Nos memoriais de vários lotes, os dados de cada lote vêm num quadro compacto.
+- Os quadros não começam no fim de uma página deixando o cabeçalho sozinho. Data e assinatura ficam sempre juntas.
+- **Rodapé** com o imóvel e *Página X de Y*.
+- Quem usa um modelo próprio do Word continua com ele. Para o visual novo, exporte o modelo padrão de novo em *Configurações › Memorial*.
+
+**Declaração de anuência com visual novo**
+- Uma folha por confrontante, organizada em quadros:
+  - *Imóvel objeto do levantamento*;
+  - *Confrontante*;
+  - declaração curta;
+  - *Divisa comum*.
+- Assinaturas em grade de duas colunas: confrontante e cônjuge, proprietário(s) e cônjuge, duas testemunhas.
+- Rodapé com página.
+- A **rua da frente** (testada) não recebe mais declaração como se fosse uma pessoa. Use *Incluir as vias públicas* para a
+  declaração do poder público.
+
+**Pranchas**
+- Carimbo com os rótulos em **negrito alinhados em coluna** e os valores ao lado. O valor longo quebra dentro da sua coluna.
+- O título da prancha (*SITUAÇÃO ATUAL*…) fica numa linha só sempre que der, reduzindo a letra antes de quebrar.
+
 ## Ajustes da versão 1.11.1 – a coordenada copiada do Google Earth aparece exatamente igual
 
 - **A chamada de coordenada da prancha fica no vértice da referência.** O vértice onde você digitou a coordenada no
