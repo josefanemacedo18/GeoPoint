@@ -26,7 +26,11 @@
             </Grid.ColumnDefinitions>
             <DockPanel Grid.Column="0">
                 <GroupBox DockPanel.Dock="Bottom" Header="Conferência">
-                    <TextBlock x:Name="Check" TextWrapping="Wrap"/>
+                    <StackPanel>
+                        <TextBlock x:Name="Check" TextWrapping="Wrap"/>
+                        <CheckBox x:Name="CloseGap" Visibility="Collapsed" Margin="0,6,0,0" Click="CloseGap_Click"
+                                  ToolTip="Encosta os pontos das divisas que ficaram a milímetros uma da outra e une os lotes. Os lotes originais (arquivados) não mudam; só o lote unificado usa a divisa fechada."/>
+                    </StackPanel>
                 </GroupBox>
                 <StackPanel DockPanel.Dock="Bottom">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

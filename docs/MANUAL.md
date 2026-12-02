@@ -23,6 +23,18 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Ajustes da versão 1.12.1 – remembramento com divisas a milímetros
+
+- Lotes vizinhos às vezes são desenhados com a divisa comum a milímetros um do outro (vértice que não pegou o snap, linha feita à
+  mão). Antes o *Remembramento* dizia que os lotes **não são contíguos** ou que **se sobrepõem**, sem dizer por quê.
+- Agora a **Conferência** mede a diferença ("as divisas comuns não coincidem: diferença de até 3,0 mm") e oferece a opção
+  **Fechar a folga de X mm e unir os lotes**. A decisão é sua: só une se você marcar.
+- Ao marcar, os pontos das divisas são encostados (no vértice do vizinho ou na linha dele) e a prévia mostra o lote unificado. A área
+  unificada é conferida com a soma das áreas.
+- Os lotes originais (arquivados) não mudam; só o lote unificado usa a divisa fechada. A folga fechada fica registrada nas observações
+  da operação e no histórico do lote.
+- Folgas acima de 20 cm não são oferecidas, porque aí não é erro de milímetros: confira o desenho.
+
 ## Novidades da versão 1.12 – cada lote com a sua matrícula e documentos com visual novo
 
 **Dados de cada lote só no lote (nada repetido nos Dados do Imóvel)**

@@ -52,6 +52,12 @@ public partial class SubdivisionWindow : Window
 
     private void Check_Click(object sender, RoutedEventArgs e) => Validate();
 
+    private double _gap;
+    /// <summary>Folga (mm) fechada na união, aceita pelo usuário; 0 = nenhuma.</summary>
+    public double GapClosedMm { get; private set; }
+
+    private void CloseGap_Click(object sender, RoutedEventArgs e) => Validate();
+
     private void Name_Changed(object sender, TextChangedEventArgs e) { if (!_settingName) _nameEdited = true; }
 
     private void SuggestName()
@@ -77,7 +83,14 @@ public partial class SubdivisionWindow : Window
         try
         {
             if (sel.Count < 2) error = "Marque pelo menos dois lotes.";
-            else { chk = ParcelOperations.CheckMerge(sel, out var u); Union = u; }
+            else
+            {
+                // Folga de milímetros aceita pelo usuário: une encostando os pontos (até a folga medida).
+                _gap = BoundaryGaps.Measure(sel);
+                double close = CloseGap.IsChecked == true && _gap > 0 ? _gap * 1.05 + 0.0005 : 0;
+                chk = ParcelOperations.CheckMerge(sel, out var u, close);
+                Union = u;
+            }
         }
         catch (Exception ex) { error = "Não foi possível conferir: " + ex.Message; }
         DrawPreview();
@@ -89,6 +102,15 @@ public partial class SubdivisionWindow : Window
             return;
         }
         var sb = new StringBuilder();
+        // Divisas a milímetros uma da outra: mostra a folga e deixa a decisão com o usuário.
+        bool offerGap = chk.Gap > 0 && (!chk.Ok || chk.GapClosed);
+        CloseGap.Visibility = offerGap ? Visibility.Visible : Visibility.Collapsed;
+        if (!offerGap && CloseGap.IsChecked == true) CloseGap.IsChecked = false;
+        CloseGap.Content = $"Fechar a folga de {Fmt.N(_gap * 1000, 1)} mm e unir os lotes (decisão sua)";
+        if (offerGap && !chk.GapClosed)
+            sb.AppendLine($"⚠ As divisas comuns não coincidem: há uma diferença de até {Fmt.N(chk.Gap * 1000, 1)} mm entre os lotes " +
+                          "(vértice fora do snap ou linha desenhada à mão). Por isso a união dá mais de uma área ou sobreposição. " +
+                          "Se a divisa é a mesma, marque a opção abaixo para fechar a folga.");
         sb.AppendLine($"Soma das áreas originais: {Fmt.N(chk.ParentArea, 2)} m²   •   Área unificada: {Fmt.N(chk.ChildrenArea, 2)} m²");
         foreach (var x in chk.Errors) sb.AppendLine("✖ " + x);
         foreach (var x in chk.Warnings) sb.AppendLine("⚠ " + x);
@@ -96,6 +118,7 @@ public partial class SubdivisionWindow : Window
         Check.Text = sb.ToString().TrimEnd();
         _ok = chk.Ok;
         OkButton.IsEnabled = chk.Ok;
+        GapClosedMm = chk.GapClosed ? chk.GapMoved * 1000 : 0;
     }
 
     private void DrawPreview()

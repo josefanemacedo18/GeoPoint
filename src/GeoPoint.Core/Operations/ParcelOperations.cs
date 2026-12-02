@@ -13,6 +13,12 @@ public sealed class OperationCheck
     public double ParentArea { get; set; }
     public double ChildrenArea { get; set; }
     public double Difference => ChildrenArea - ParentArea;
+    /// <summary>Folga de desenho entre as divisas que deveriam coincidir (m); 0 = sem folga.</summary>
+    public double Gap { get; set; }
+    /// <summary>A folga foi fechada (os pontos foram encostados, com o aceite do usuário).</summary>
+    public bool GapClosed { get; set; }
+    /// <summary>Maior deslocamento de ponto feito para fechar a folga (m).</summary>
+    public double GapMoved { get; set; }
 }
 
 public sealed class UnionResult
@@ -141,15 +147,27 @@ public static class ParcelOperations
     }
 
     /// <summary>Verifica a união de lotes (remembramento).</summary>
-    public static OperationCheck CheckMerge(IReadOnlyList<LotRecord> lots, out UnionResult union)
+    /// <param name="closeGap">Folga (m) que o usuário aceitou fechar: os pontos dos lotes são encostados (em cópias) antes da união.</param>
+    public static OperationCheck CheckMerge(IReadOnlyList<LotRecord> lots, out UnionResult union, double closeGap = 0)
     {
         var chk = new OperationCheck();
-        union = Union(lots);
         chk.ParentArea = lots.Sum(l => l.ToRegion().Area);
+        // Folga de desenho entre as divisas (milímetros que impedem a união).
+        chk.Gap = BoundaryGaps.Measure(lots);
+        IReadOnlyList<LotRecord> work = lots;
+        if (closeGap > 0 && chk.Gap > 0)
+        {
+            work = BoundaryGaps.Close(lots, closeGap, out double moved);
+            chk.GapClosed = true;
+            chk.GapMoved = moved;
+        }
+        union = Union(work);
         chk.ChildrenArea = union.Area;
         if (lots.Count < 2) chk.Errors.Add("Selecione pelo menos dois lotes para remembrar.");
         chk.Errors.AddRange(union.Errors);
-        var regs = lots.Select(l => l.ToRegion()).ToList();
+        if (chk.GapClosed)
+            chk.Warnings.Add($"Folga de desenho fechada: os pontos das divisas foram encostados em até {chk.GapMoved * 1000:0.#} mm (os lotes originais não mudam).");
+        var regs = work.Select(l => l.ToRegion()).ToList();
         for (int i = 0; i < lots.Count; i++)
             for (int j = i + 1; j < lots.Count; j++)
             {

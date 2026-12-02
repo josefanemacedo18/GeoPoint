@@ -288,7 +288,14 @@ public sealed class CmdRemembramento : CommandBase
             l.Status = LotStatus.Arquivado;
             l.History.Add(new HistoryEntry { Description = $"{ProcedureNames.ParticipleMasculine(proc)} em {result.DisplayName} (arquivado)", Area = l.ToRegion().Area });
         }
-        var op = new OperationRecord { Type = OperationType.Remembramento, ParentIds = lots.Select(l => l.Id).ToList(), ChildIds = { result.Id }, Notes = w.NotesText, Procedimento = proc };
+        // Folga de milímetros fechada com o aceite do usuário: fica registrada na operação e no histórico do lote unificado.
+        string gapNote = w.GapClosedMm > 0 ? $"Folga de desenho de até {w.GapClosedMm:0.#} mm entre as divisas fechada na união (aceita pelo usuário)." : "";
+        if (gapNote.Length > 0) result.History.Add(new HistoryEntry { Description = gapNote, Area = u.Area });
+        var op = new OperationRecord
+        {
+            Type = OperationType.Remembramento, ParentIds = lots.Select(l => l.Id).ToList(), ChildIds = { result.Id }, Procedimento = proc,
+            Notes = string.Join(" ", new[] { w.NotesText, gapNote }.Where(x => x.Length > 0)),
+        };
         s.Project.Lots.Add(result);
         s.Project.Operations.Add(op);
         ConfrontanteInheritance.Retarget(s.Project, lots.Select(l => l.Id).ToList(), new[] { result });
