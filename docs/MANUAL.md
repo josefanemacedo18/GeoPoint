@@ -23,6 +23,18 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Ajustes da versão 1.12.2 – rótulo dos lotes nas pranchas
+
+- **Rótulo de cada lote no desenho** (janela de *Pranchas › Conteúdo*): marque o que entra.
+  - *Lote e quadra* (Lote X – Quadra Y), *Proprietário*, *Matrícula*, *Área* e *Perímetro*.
+  - Desmarcando *Lote e quadra*, o rótulo começa pelo proprietário, sem precisar apagar à mão.
+  - A prévia mostra a mudança na hora, e a escolha fica guardada.
+  - No *Anotar Lotes* (vista) também há a opção *Rótulo do lote: lote e quadra*.
+- **Lote estreito não perde mais informação.** Antes, quando o rótulo não cabia no lote, a matrícula e o perímetro sumiam e ficavam só
+  nome e área. Agora o GeoPoint quebra as linhas e reduz um pouco a letra, e o rótulo sai completo, igual ao dos outros lotes.
+- A matrícula só aparece no rótulo se estiver preenchida no lote (*Gerenciar Lotes*). Lote sem matrícula aparece como pendência na
+  conferência antes de emitir.
+
 ## Ajustes da versão 1.12.1 – remembramento com divisas a milímetros
 
 - Lotes vizinhos às vezes são desenhados com a divisa comum a milímetros um do outro (vértice que não pegou o snap, linha feita à

@@ -40,12 +40,23 @@ public static class Annotator
         public bool LabelOwner { get; set; } = true;
         public bool LabelMatricula { get; set; } = true;
         public bool LabelPerimeter { get; set; } = true;
+        public bool LabelName { get; set; } = true;
+        public bool LabelArea { get; set; } = true;
+
+        /// <summary>O rótulo dos lotes escolhido na janela de Pranchas.</summary>
+        public Options WithSheetLabel(SheetSettings s)
+        {
+            LabelName = s.RotuloLote; LabelOwner = s.RotuloProprietario; LabelMatricula = s.RotuloMatricula;
+            LabelArea = s.RotuloArea; LabelPerimeter = s.RotuloPerimetro;
+            return this;
+        }
 
         public static Options From(AnnotationSettings a) => new()
         {
             Vertices = a.Vertices, Edges = a.Edges, Area = a.AreaLabel, EdgeAngle = a.EdgeAzimuth, Dots = a.VertexDots,
             Outside = a.TextOutside, Confrontantes = a.Confrontantes, Opaque = a.OpaqueText, TextMm = a.TextSizeMm, OffsetMm = a.OffsetMm,
             DotMm = a.DotMm, Font = a.Font, LabelOwner = a.LabelOwner, LabelMatricula = a.LabelMatricula, LabelPerimeter = a.LabelPerimeter,
+            LabelName = a.LabelName, LabelArea = a.LabelArea,
         };
     }
 
@@ -57,7 +68,7 @@ public static class Annotator
 
     /// <summary>Rótulo do lote: nome; proprietário; matrícula; área; perímetro (sem CPF). Mesmo texto das pranchas (<see cref="LotLabels"/>).</summary>
     public static string LotLabel(LotReport rep, ProjectContext ctx, ValueFormatter fmt, Options o) =>
-        LotLabels.Text(rep, ctx.Project, fmt, o.LabelOwner, o.LabelMatricula, o.LabelPerimeter);
+        LotLabels.Text(rep, ctx.Project, fmt, o.LabelOwner, o.LabelMatricula, o.LabelPerimeter, o.LabelName, o.LabelArea);
 
     /// <summary>
     /// Opções do planejador de textos para a vista (as mesmas na prévia da janela Anotar e na anotação de verdade).

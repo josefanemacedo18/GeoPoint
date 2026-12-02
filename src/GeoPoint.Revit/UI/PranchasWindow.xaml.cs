@@ -111,6 +111,8 @@ public partial class PranchasWindow : Window
         Coordenadas.IsChecked = st.Coordenadas;
         Vias.IsChecked = st.Vias;
         Norte.IsChecked = st.NorteParaCima;
+        RotLote.IsChecked = st.RotuloLote; RotProp.IsChecked = st.RotuloProprietario; RotMat.IsChecked = st.RotuloMatricula;
+        RotArea.IsChecked = st.RotuloArea; RotPer.IsChecked = st.RotuloPerimetro;
         ModoPranchas.IsChecked = st.ComPranchas;
         ModoVistas.IsChecked = !st.ComPranchas;
         _st = st;
@@ -152,6 +154,7 @@ public partial class PranchasWindow : Window
         st.Coordenadas = Coordenadas.IsChecked == true;
         st.Vias = Vias.IsChecked == true; st.NorteParaCima = Norte.IsChecked == true;
         st.ComPranchas = !ViewsOnly;
+        ApplyRotulo(st);
         if (SelectedTemplate is { } t) { st.Template = t.Name; st.Orientation = t.Orientation == SheetOrientation.Paisagem ? 1 : 0; }
         st.AutoScale = Scale.SelectedIndex <= 0;
         if (!st.AutoScale && SelectedTemplate is { } t2) st.Scale = t2.ScaleList[Math.Min(Scale.SelectedIndex - 1, t2.ScaleList.Count - 1)];
@@ -159,6 +162,20 @@ public partial class PranchasWindow : Window
     }
 
     private void Changed(object sender, RoutedEventArgs e) => Refresh();
+
+    private void ApplyRotulo(SheetSettings st)
+    {
+        st.RotuloLote = RotLote.IsChecked == true; st.RotuloProprietario = RotProp.IsChecked == true; st.RotuloMatricula = RotMat.IsChecked == true;
+        st.RotuloArea = RotArea.IsChecked == true; st.RotuloPerimetro = RotPer.IsChecked == true;
+    }
+
+    /// <summary>Rótulo dos lotes mudou: grava a escolha e refaz a prévia.</summary>
+    private void Rotulo_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        ApplyRotulo(_st);
+        ShowPreview();
+    }
 
     private void Refresh()
     {

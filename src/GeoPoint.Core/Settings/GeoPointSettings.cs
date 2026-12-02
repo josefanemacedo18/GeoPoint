@@ -202,9 +202,13 @@ public sealed class AnnotationSettings
     /// <summary>Nome do confrontante e extensão de cada confrontante ao longo da divisa.</summary>
     public bool Confrontantes { get; set; } = true;
     /// <summary>Rótulo do lote com proprietário, matrícula e perímetro.</summary>
+    /// <summary>Rótulo do lote: identificação (Lote X – Quadra Y).</summary>
+    public bool LabelName { get; set; } = true;
     public bool LabelOwner { get; set; } = true;
     public bool LabelMatricula { get; set; } = true;
     public bool LabelPerimeter { get; set; } = true;
+    /// <summary>Rótulo do lote: área.</summary>
+    public bool LabelArea { get; set; } = true;
     /// <summary>Chamada com a coordenada do ponto de referência de cada lote (ponto, linha, nome e coordenadas).</summary>
     public bool RefCallout { get; set; } = true;
 }
@@ -233,6 +237,16 @@ public sealed class SheetSettings
     public bool Vias { get; set; } = true;
     public bool IndividualAtual { get; set; }
     public bool IndividualProposta { get; set; } = true;
+    /// <summary>Rótulo dos lotes nas pranchas: identificação (Lote X – Quadra Y).</summary>
+    public bool RotuloLote { get; set; } = true;
+    /// <summary>Rótulo dos lotes nas pranchas: proprietário(s).</summary>
+    public bool RotuloProprietario { get; set; } = true;
+    /// <summary>Rótulo dos lotes nas pranchas: matrícula.</summary>
+    public bool RotuloMatricula { get; set; } = true;
+    /// <summary>Rótulo dos lotes nas pranchas: área.</summary>
+    public bool RotuloArea { get; set; } = true;
+    /// <summary>Rótulo dos lotes nas pranchas: perímetro.</summary>
+    public bool RotuloPerimetro { get; set; } = true;
     /// <summary>Colocar cada vista de situação numa prancha (false = só as vistas, sem pranchas).</summary>
     public bool ComPranchas { get; set; } = true;
     /// <summary>Quadro de coordenadas nas pranchas de um lote só.</summary>

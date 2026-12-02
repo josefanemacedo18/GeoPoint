@@ -321,7 +321,8 @@ public sealed class SheetBuilder
             textObstacles.AddRange(buildingBoxes);
             obstacles.AddRange(SheetRenderer.OutsideMap(map).Select(obst));
             var fails = new List<string>();
-            var ao = Annotator.Options.From(_s.Settings.Annotation);
+            // Rótulo dos lotes: o escolhido na janela de Pranchas (ex.: só o proprietário, sem "Lote X – Quadra Y").
+            var ao = Annotator.Options.From(_s.Settings.Annotation).WithSheetLabel(_s.Settings.Sheets);
             if (st.DesenhoMm > 0) ao.TextMm = st.DesenhoMm;
             ao.Font = string.IsNullOrWhiteSpace(st.Font) ? ao.Font : st.Font;
             ao.Edges = true;

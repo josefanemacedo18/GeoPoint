@@ -492,7 +492,7 @@ public static class AnnotationPlanner
         var poly = rep.Region.Outer.ToPolygon(0.05);
         double regionW = poly.Max(p => p.Dot(u)) - poly.Min(p => p.Dot(u));
 
-        (string, double, int, Vec2, double, double)? free = null, inside = null, any = null;
+        (string, double, int, Vec2, double, double)? free = null, inside = null, any = null, lastTry = null;
         bool Try(List<(string Text, bool Bold)> ls, double f, double maxW)
         {
             double h = o.TextM * 1.1 * f;
@@ -505,6 +505,7 @@ public static class AnnotationPlanner
             int bold = wrapped.TakeWhile(x => x.Bold).Count();
             var cand = (string.Join("\n", wrapped.Select(x => x.Text)), f, Math.Max(1, bold), at, hw, lh);
             any ??= cand;
+            lastTry = cand;
             bool isInside = Corners(box).All(rep.Region.Contains) && !cx.Segs.Any(sg => box.Intersects(sg.A, sg.B));
             if (!isInside) return false;
             inside ??= cand;
@@ -520,9 +521,20 @@ public static class AnnotationPlanner
             foreach (double frac in fracs) if (Try(lines, f, frac * w0)) return free;
         }
         if (inside is not null) return inside;   // cabe no lote (encostando em outro texto) antes de cortar informação
-        foreach (double f in factors)
-            foreach (double frac in fracs) if (Try(minimal, f, frac * w0)) return free;
-        return inside ?? any;
+        // Lote estreito: todas as informações, com a letra um pouco menor, antes de pensar em cortar linhas.
+        (string, double, int, Vec2, double, double)? last = null;
+        foreach (double f in new[] { 0.55, 0.5 })
+            foreach (double frac in fracs)
+            {
+                if (Try(lines, f, frac * w0)) return free;
+                last = inside ?? last;
+            }
+        if (inside is not null) return inside;
+        // Nunca some informação do rótulo (matrícula, perímetro…): no pior caso fica completo, no ponto de maior folga do lote.
+        _ = minimal;
+        free = null;
+        Try(lines, Math.Max(0.5, factors.Min()), 0.72 * w0);
+        return inside ?? last ?? lastTry ?? any;
     }
 
     /// <summary>Quebra o texto em palavras para caber na largura (uma palavra maior que a largura fica sozinha).</summary>

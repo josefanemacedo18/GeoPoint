@@ -59,6 +59,7 @@ public sealed class CmdAnotar : CommandBase
             new("vert", "Nomes dos vértices", a.Vertices),
             new("dots", "Ponto preenchido em cada vértice", a.VertexDots),
             new("conf", "Confrontantes: nome acima da linha \"distância  AZ= azimute\" e extensão de cada confrontante", a.Confrontantes),
+            new("lname", "Rótulo do lote: lote e quadra (Lote X – Quadra Y)", a.LabelName),
             new("lowner", "Rótulo do lote: proprietário", a.LabelOwner),
             new("lmat", "Rótulo do lote: matrícula", a.LabelMatricula),
             new("lper", "Rótulo do lote: perímetro", a.LabelPerimeter),
@@ -95,7 +96,7 @@ public sealed class CmdAnotar : CommandBase
             // Mesmas opções do planejador da anotação de verdade, com os valores marcados na janela.
             var lo = Annotator.Options.From(s.Settings.Annotation);
             lo.Edges = B("edges"); lo.EdgeAngle = B("angle"); lo.Vertices = B("vert"); lo.Dots = B("dots"); lo.Confrontantes = B("conf");
-            lo.Area = B("area"); lo.Outside = B("out"); lo.LabelOwner = B("lowner"); lo.LabelMatricula = B("lmat"); lo.LabelPerimeter = B("lper");
+            lo.Area = B("area"); lo.Outside = B("out"); lo.LabelOwner = B("lowner"); lo.LabelMatricula = B("lmat"); lo.LabelPerimeter = B("lper"); lo.LabelName = B("lname");
             double textMm = Math.Clamp(N("size"), 0.5, 20);
             lo.TextMm = textMm; lo.OffsetMm = Math.Clamp(N("offset"), 0, 50); lo.DotMm = Math.Clamp(N("dot"), 0.2, 10);
             var po = Annotator.PlanOptions(s.Doc, view, pctx, pfmt, lo, reps.Count,
@@ -127,7 +128,7 @@ public sealed class CmdAnotar : CommandBase
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
         a.Edges = w.Option("edges"); a.EdgeAzimuth = w.Option("angle"); a.TextOutside = w.Option("out"); a.Vertices = w.Option("vert");
         a.VertexDots = w.Option("dots"); a.Confrontantes = w.Option("conf"); a.AreaLabel = w.Option("area"); a.OpaqueText = w.Option("opaque");
-        a.LabelOwner = w.Option("lowner"); a.LabelMatricula = w.Option("lmat"); a.LabelPerimeter = w.Option("lper"); a.RefCallout = w.Option("refc");
+        a.LabelOwner = w.Option("lowner"); a.LabelMatricula = w.Option("lmat"); a.LabelPerimeter = w.Option("lper"); a.LabelName = w.Option("lname"); a.RefCallout = w.Option("refc");
         a.TextSizeMm = Math.Clamp(w.Number("size"), 0.5, 20);
         a.OffsetMm = Math.Clamp(w.Number("offset"), 0, 50);
         a.DotMm = Math.Clamp(w.Number("dot"), 0.2, 10);

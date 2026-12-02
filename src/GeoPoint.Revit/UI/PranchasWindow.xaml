@@ -120,6 +120,15 @@
                         <CheckBox x:Name="Coordenadas" Content="Quadro de coordenadas (pranchas de um lote só)" Click="Changed"/>
                         <CheckBox x:Name="Vias" Content="Desenho esquemático das vias (testadas associadas a vias)"/>
                         <CheckBox x:Name="Norte" Content="Girar a cópia para o norte verdadeiro ficar para cima"/>
+                        <TextBlock Text="Rótulo de cada lote no desenho:" Margin="0,6,0,2" FontWeight="SemiBold"/>
+                        <WrapPanel>
+                            <CheckBox x:Name="RotLote" Content="Lote e quadra" Margin="0,0,12,2" Click="Rotulo_Changed"
+                                      ToolTip="Identificação do lote (Lote X – Quadra Y). Desmarque para o rótulo começar pelo proprietário."/>
+                            <CheckBox x:Name="RotProp" Content="Proprietário" Margin="0,0,12,2" Click="Rotulo_Changed"/>
+                            <CheckBox x:Name="RotMat" Content="Matrícula" Margin="0,0,12,2" Click="Rotulo_Changed"/>
+                            <CheckBox x:Name="RotArea" Content="Área" Margin="0,0,12,2" Click="Rotulo_Changed"/>
+                            <CheckBox x:Name="RotPer" Content="Perímetro" Margin="0,0,12,2" Click="Rotulo_Changed"/>
+                        </WrapPanel>
                     </StackPanel>
                 </GroupBox>
                 <GroupBox Header="Folha">

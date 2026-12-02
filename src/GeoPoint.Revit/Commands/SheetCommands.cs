@@ -141,7 +141,7 @@ public sealed class CmdPranchas : CommandBase
                 st0.Format.CoordFormat = coords;
                 st0.SyncPrimaryWithFormat();
                 var cctx = coords == s.Settings.Format.CoordFormat ? pctx : new ProjectContext(s.Project, st0);
-                return SheetPreview.Compose(cctx, ls, sp, tpl, mm, scale, Hatcher.Palette, r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation)),
+                return SheetPreview.Compose(cctx, ls, sp, tpl, mm, scale, Hatcher.Palette, r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation).WithSheetLabel(s.Settings.Sheets)),
                     crs: st0.SheetCrs(), croqui: LocationImages.Resolve(s.Project, sp.Key, faseId) is not null,
                     croquiPx: SheetReview.CropWidth(s.Project, LocationImages.Resolve(s.Project, sp.Key, faseId), tpl));
             }

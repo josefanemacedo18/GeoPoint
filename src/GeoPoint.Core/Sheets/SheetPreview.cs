@@ -173,10 +173,10 @@ public static class SheetPreview
         return new RefCallout(v.Internal, v.Name, SheetTexts.CalloutLines(ctx.Coords, fmt, def, v.Internal));
     }
 
-    /// <summary>Rótulo padrão do lote (opções de rótulo das Configurações de anotação).</summary>
+    /// <summary>Rótulo do lote nas pranchas (o escolhido na janela de Pranchas: identificação, proprietário, matrícula, área, perímetro).</summary>
     public static string DefaultLabel(LotReport rep, ProjectContext ctx, ValueFormatter fmt)
     {
-        var a = ctx.Settings.Annotation;
-        return LotLabels.Text(rep, ctx.Project, fmt, a.LabelOwner, a.LabelMatricula, a.LabelPerimeter);
+        var s = ctx.Settings.Sheets;
+        return LotLabels.Text(rep, ctx.Project, fmt, s.RotuloProprietario, s.RotuloMatricula, s.RotuloPerimetro, s.RotuloLote, s.RotuloArea);
     }
 }
