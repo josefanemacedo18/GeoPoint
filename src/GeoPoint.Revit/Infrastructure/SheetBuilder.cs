@@ -329,13 +329,16 @@ public sealed class SheetBuilder
             ao.Confrontantes = true;
             ao.Area = true;
             if (spec.Detailed) { ao.Vertices = true; ao.EdgeAngle = true; ao.Dots = true; }
-            else { ao.Vertices = false; ao.EdgeAngle = false; ao.Dots = true; }   // geral: só os pontos dos vértices
+            // Geral: só os pontos dos vértices (sem nomes); com cotas completas o azimute aparece em toda divisa também aqui.
+            else { ao.Vertices = false; ao.EdgeAngle = ao.CompleteEdges; ao.Dots = true; }
             // Vista geral (vários lotes): visão do conjunto, sem coordenadas de referência.
             Func<LotReport, RefCallout?>? refc = spec.Detailed ? r => Callout(r, ctx, _fmt, def) : null;
             Annotator.Annotate(_doc, view, lots, ctx, _fmt, ao, fails, null, obstacles, refCallout: refc);
             Warnings.AddRange(fails.Select(f => $"{spec.Title}: {f}"));
-            if (Annotator.LastConflicts > 0)
-                Warnings.Add($"{spec.Title}: {Annotator.LastConflicts} texto(s) sem espaço livre (ficaram na posição de menor conflito) – confira e arraste se precisar.");
+            foreach (var c in Annotator.LastCrowded)
+                Warnings.Add($"{spec.Title}: cota sem espaço vazio – {c}. Ficou na posição de menor conflito; confira e arraste se precisar.");
+            if (Annotator.LastConflicts > Annotator.LastCrowded.Count)
+                Warnings.Add($"{spec.Title}: {Annotator.LastConflicts - Annotator.LastCrowded.Count} texto(s) sem espaço livre (ficaram na posição de menor conflito) – confira e arraste se precisar.");
             if (Annotator.LastOversized > 0)
                 Warnings.Add($"{spec.Title}: {Annotator.LastOversized} texto(s) ficaram maiores no Revit que o previsto (a fonte \"{_o.Font}\" pode ser mais larga que o Arial) – confira se encostam em outros.");
         }
@@ -482,6 +485,9 @@ public sealed class SheetBuilder
                             var fill = ColorStyle(PLineStyle.Preenchimento, f.R, f.G, f.B);
                             foreach (var (a, b) in SheetRenderer.ScanLines(f.Pts, 0, 0.18)) Line(sheet, a, b, fill);
                         }
+                        // Fundo branco (quadros, norte): região de MÁSCARA – cobre as linhas do desenho que passam por trás.
+                        // Uma região preenchida comum, mesmo branca, deixa as linhas de trás aparecendo.
+                        if (!f.Hatch && f.R == 255 && f.G == 255 && f.B == 255 && Mask(sheet, curves)) break;
                         try
                         {
                             var fr = FilledRegion.Create(_doc, type, sheet.Id, new List<CurveLoop> { CurveLoop.Create(curves) });
@@ -509,6 +515,32 @@ public sealed class SheetBuilder
             }
             catch (Exception ex) { Logger.Error("Elemento da prancha", ex); }
         }
+    }
+
+    /// <summary>
+    /// Região de máscara (fundo branco opaco) na folha: o que está atrás – linhas da vista, ruas, grade – fica coberto.
+    /// Se a máscara não puder ser criada, usa um tipo de região preenchida branca marcado como "máscara".
+    /// </summary>
+    private bool Mask(ViewSheet sheet, List<Curve> curves)
+    {
+        var loops = new List<CurveLoop> { CurveLoop.Create(curves) };
+        var inv = RevitStyles.InvisibleLines(_doc);
+        try
+        {
+            var fr = FilledRegion.CreateMaskingRegion(_doc, sheet.Id, loops);
+            if (inv != ElementId.InvalidElementId && FilledRegion.IsValidLineStyleIdForFilledRegion(_doc, inv)) fr.SetLineStyleId(inv);
+            return true;
+        }
+        catch (Exception ex) { Logger.Error("Máscara na prancha", ex); }
+        try
+        {
+            var type = RevitStyles.FillType(_doc, LotUse.Lote, "GeoPoint - Fundo branco (máscara)", (255, 255, 255));
+            if (_doc.GetElement(type) is FilledRegionType ft && !ft.IsMasking) ft.IsMasking = true;
+            var fr = FilledRegion.Create(_doc, type, sheet.Id, loops);
+            if (inv != ElementId.InvalidElementId && FilledRegion.IsValidLineStyleIdForFilledRegion(_doc, inv)) fr.SetLineStyleId(inv);
+            return true;
+        }
+        catch (Exception ex) { Logger.Error("Fundo branco na prancha", ex); return false; }
     }
 
     /// <summary>Texto na prancha. O Revit insere pelo topo da caixa (no eixo do texto): converte o alinhamento pedido.</summary>

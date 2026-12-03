@@ -54,14 +54,17 @@ public sealed class SheetTable
         return Width <= maxW + 1e-9 && Height <= maxH + 1e-9;
     }
 
-    /// <summary>Tabela de coordenadas dos vértices (modelo da folha: vértice, azimute, distância e as duas coordenadas).</summary>
+    /// <summary>
+    /// Tabela de coordenadas dos vértices: vértice (estação), vante (o próximo vértice: o lado que o azimute e a distância medem),
+    /// azimute, distância e as duas coordenadas do vértice. Os nomes são os mesmos da planta (P-01, P-02…).
+    /// </summary>
     public static SheetTable Coordinates(LotReport rep, ProjectContext ctx, ValueFormatter fmt, CrsDef def, SheetTextStyles st)
     {
         var (ta, tb) = fmt.ColumnTitles(def);
         bool geo = def.Kind == CrsKind.Geographic;
         var t = new SheetTable
         {
-            Header = new[] { "Vértice", fmt.F.AngleStyle == AngleStyle.Rumo ? "Rumo" : "Azimute", "Dist. (m)", geo ? "Latitude" : ta, geo ? "Longitude" : tb },
+            Header = new[] { "Vértice", "Vante", fmt.F.AngleStyle == AngleStyle.Rumo ? "Rumo" : "Azimute", "Dist. (m)", geo ? "Latitude" : ta, geo ? "Longitude" : tb },
             TextMm = st.TabelaMm, TitleMm = st.TabelaMm,
         };
         // Título numa linha e o sistema numa linha só, menor (antes eram três linhas de título).
@@ -88,13 +91,13 @@ public sealed class SheetTable
             var c = ctx.Coords.ToCrs(v.Internal, ctx.Coords.HasGeoreference ? def : CrsDef.ProjectLocalDef());
             var (a, b) = c is { } cc ? fmt.Columns(cc, ctx.Coords.HasGeoreference ? def : CrsDef.ProjectLocalDef()) : ("–", "–");
             string dist = s.IsArc ? $"{fmt.DistanceValue(s.LengthHorizontal)} (R={fmt.DistanceValue(s.Radius ?? 0)})" : fmt.DistanceValue(s.LengthHorizontal);
-            t.Rows.Add(new[] { v.Name, fmt.Angle(s.AzimuthTrue), dist, a, b });
+            t.Rows.Add(new[] { v.Name, s.To.Name, fmt.Angle(s.AzimuthTrue), dist, a, b });
         }
         // MGRS: uma coluna de coordenada só.
         if (tb.Length == 0 && def.Kind == CrsKind.Utm && ctx.Coords.HasGeoreference)
         {
-            t.Header = t.Header.Take(4).ToArray();
-            for (int i = 0; i < t.Rows.Count; i++) t.Rows[i] = t.Rows[i].Take(4).ToArray();
+            t.Header = t.Header.Take(5).ToArray();
+            for (int i = 0; i < t.Rows.Count; i++) t.Rows[i] = t.Rows[i].Take(5).ToArray();
         }
         return t.Measure();
     }

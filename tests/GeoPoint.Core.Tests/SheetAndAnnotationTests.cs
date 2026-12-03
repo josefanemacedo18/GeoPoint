@@ -21,9 +21,10 @@ public class SheetAndAnnotationTests
         var edgeTexts = plan.Texts.Where(t => t.Kind == AnnoTextKind.Distance).ToList();
         Assert.Equal(4, edgeTexts.Count);
         Assert.All(edgeTexts, t => Assert.False(rep.Region.Contains(t.At)));
-        // Distância e azimute na mesma linha nas divisas longas; nas curtas (o texto não cabe), só a distância.
+        // Distância e azimute na mesma linha nas divisas longas; nas curtas (o texto não cabe) também os dois, em duas linhas,
+        // com linha de chamada até um espaço vazio (1.14: toda divisa com distância e azimute).
         Assert.Equal(2, edgeTexts.Count(t => t.Text.StartsWith("30,00 m / AZ= ")));
-        Assert.Equal(2, edgeTexts.Count(t => t.Text == "10,00 m"));
+        Assert.Equal(2, edgeTexts.Count(t => t.Text.StartsWith("10,00 m\nAZ= ")));
         Assert.Equal(4, plan.Dots.Count);
         Assert.All(plan.Texts.Where(t => t.Kind == AnnoTextKind.Vertex), t => Assert.False(rep.Region.Contains(t.At)));
     }

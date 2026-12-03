@@ -135,6 +135,9 @@ public sealed class SheetContent
                 c.Pendencias.Add($"{r.Lot.DisplayName}: área medida {fmt.Area(r.AreaLocal)} difere mais de 5% da área da matrícula ({fmt.Area(at)}).");
             if (r.Lot.PerimetroTitulo is double pt && pt > 0 && Math.Abs(r.PerimeterLocal - pt) / pt > 0.05)
                 c.Pendencias.Add($"{r.Lot.DisplayName}: perímetro medido {fmt.Distance(r.PerimeterLocal)} difere mais de 5% do da matrícula ({fmt.Distance(pt)}).");
+            // Lado curto (5 cm a 50 cm): pode ser real (recuo, chanfro) ou um vértice fora do lugar – você confere e decide.
+            foreach (var sh in r.Segments.Where(s => s.LengthHorizontal >= LotLabels.TinySegmentM && s.LengthHorizontal < LotLabels.ShortSideM))
+                c.Pendencias.Add($"{r.Lot.DisplayName}: lado curto de {fmt.Distance(sh.LengthHorizontal)} entre {sh.From.Name} e {sh.To.Name} – confira se é real. Se for, gere mesmo assim (ele sai com distância e azimute, com linha de chamada).");
             foreach (var tiny in r.Segments.Where(s => s.LengthHorizontal < LotLabels.TinySegmentM))
                 c.Pendencias.Add($"{r.Lot.DisplayName}: trecho de {fmt.Distance(tiny.LengthHorizontal)} entre {tiny.From.Name} e {tiny.To.Name} – provável erro de desenho (vértice fora do snap). Ele fica sem cota na prancha; corrija o vértice e use 'Atualizar Lotes'.");
             int sem = r.Segments.Count(s => string.IsNullOrWhiteSpace(s.Confrontante));

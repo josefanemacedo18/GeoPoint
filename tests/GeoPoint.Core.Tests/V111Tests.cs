@@ -152,13 +152,13 @@ public class V111Tests
         var text = ReportAndDocumentTests.DocText(gen.Generate(new MemorialRequest { Kind = MemorialKind.Lotes, Lots = new() { a } }), out _);
         foreach (var row in table.Rows)
         {
-            string coord = row[3];
+            string coord = row[4];
             Assert.Contains(coord, text);
-            if (f != CoordFormat.Mgrs) Assert.Contains(row[4], text);
+            if (f != CoordFormat.Mgrs) Assert.Contains(row[5], text);
             Assert.DoesNotContain(",", coord);   // ponto decimal, como o Google Earth
         }
-        if (f == CoordFormat.Mgrs) Assert.Equal(4, table.Header.Length);
-        else Assert.Equal(5, table.Header.Length);
+        if (f == CoordFormat.Mgrs) Assert.Equal(5, table.Header.Length);
+        else Assert.Equal(6, table.Header.Length);
         Assert.Empty(CoordRoundTrip.Check(ctx, fmt, def, new[] { rep }));
         // A conferência antes de emitir não acusa nada das coordenadas.
         var content = SheetContent.Build(ctx, fmt, new SheetSpec { LotIds = new() { a.Id } }, new[] { a }, def);
@@ -175,8 +175,8 @@ public class V111Tests
         var rep = ctx.Report(a);
         var table = SheetTable.Coordinates(rep, ctx, fmt, def, new SheetTextStyles());
         var lines = SheetTexts.CalloutLines(ctx.Coords, fmt, def, rep.Vertices[0].Internal);
-        Assert.Equal("Lat: " + table.Rows[0][3], lines[0]);
-        Assert.Equal("Lon: " + table.Rows[0][4], lines[1]);
+        Assert.Equal("Lat: " + table.Rows[0][4], lines[0]);
+        Assert.Equal("Lon: " + table.Rows[0][5], lines[1]);
     }
 
     // ---------------------------------------------------------------- procedimento da operação
@@ -346,8 +346,8 @@ public class V111Tests
             // A tabela de coordenadas traz o mesmo texto nesse vértice.
             var table = SheetTable.Coordinates(rep, ctx, fmt, ctx.Settings.DocumentCrs(), new SheetTextStyles());
             var row = table.Rows.Single(r => r[0] == v.Name);
-            Assert.Equal(lines[0], "Lat: " + row[3]);
-            Assert.Equal(lines[1], "Lon: " + row[4]);
+            Assert.Equal(lines[0], "Lat: " + row[4]);
+            Assert.Equal(lines[1], "Lon: " + row[5]);
             Assert.Null(RefVertex.CheckAnchor(ctx));
         }
     }

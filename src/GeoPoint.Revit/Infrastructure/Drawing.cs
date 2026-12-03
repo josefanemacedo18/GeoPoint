@@ -28,6 +28,8 @@ public static class Annotator
         public bool Edges { get; set; } = true;
         public bool Area { get; set; } = true;
         public bool EdgeAngle { get; set; } = true;
+        /// <summary>Toda divisa com distância e azimute (chamada para espaço vazio quando não cabe).</summary>
+        public bool CompleteEdges { get; set; } = true;
         public bool Dots { get; set; } = true;
         public bool Outside { get; set; } = true;
         public bool Confrontantes { get; set; } = true;
@@ -58,7 +60,7 @@ public static class Annotator
 
         public static Options From(AnnotationSettings a) => new()
         {
-            Vertices = a.Vertices, Edges = a.Edges, Area = a.AreaLabel, EdgeAngle = a.EdgeAzimuth, Dots = a.VertexDots,
+            Vertices = a.Vertices, Edges = a.Edges, Area = a.AreaLabel, EdgeAngle = a.EdgeAzimuth, CompleteEdges = a.CotasCompletas, Dots = a.VertexDots,
             Outside = a.TextOutside, Confrontantes = a.Confrontantes, Opaque = a.OpaqueText, TextMm = a.TextSizeMm, OffsetMm = a.OffsetMm,
             DotMm = a.DotMm, Font = a.Font, LabelOwner = a.LabelOwner, LabelMatricula = a.LabelMatricula, LabelPerimeter = a.LabelPerimeter,
             LabelName = a.LabelName, LabelArea = a.LabelArea,
@@ -84,7 +86,7 @@ public static class Annotator
         double scale = Math.Max(1, view.Scale);
         return new AnnotationPlanOptions
         {
-            Edges = o.Edges, EdgeAngle = o.EdgeAngle, Vertices = o.Vertices, Area = o.Area, Dots = o.Dots, Outside = o.Outside,
+            Edges = o.Edges, EdgeAngle = o.EdgeAngle, CompleteEdges = o.CompleteEdges, Vertices = o.Vertices, Area = o.Area, Dots = o.Dots, Outside = o.Outside,
             Confrontantes = o.Confrontantes, TextM = o.TextMm / 1000.0 * scale, OffsetM = o.OffsetMm / 1000.0 * scale, DotRadiusM = o.DotMm / 2000.0 * scale,
             PadM = RevitStyles.TextPadMm / 1000.0 * scale, LineFactor = RevitStyles.LineFactor,
             OwnerOf = ownerOf, Obstacles = obstacles?.ToList() ?? new List<Obb>(),
@@ -128,6 +130,7 @@ public static class Annotator
         Func<LotRecord, string>? ownerOf = null, IEnumerable<Obb>? obstacles = null, bool? perLotNames = null, Func<LotReport, RefCallout?>? refCallout = null)
     {
         LastConflicts = 0;
+        LastCrowded = new List<string>();
         LastOversized = 0;
         LastTextBoxes = new List<Obb>();
         foreach (var l in lots) Clear(doc, l, view);
@@ -148,6 +151,7 @@ public static class Annotator
         }
         var plan = AnnotationPlanner.Plan(reports, fmt, PlanOptions(doc, view, ctx, fmt, o, lots.Count, ownerOf, obstacles, perLotNames, refCallout), existing);
         LastConflicts = plan.Conflicts;
+        LastCrowded = plan.Crowded.ToList();
         LastTextBoxes = plan.Texts.Select(t => t.Box).ToList();
         if (plan.Conflicts > 0) Logger.Info($"Anotação: {plan.Conflicts} texto(s) sem espaço livre na vista {view.Name} (posição de menor conflito).");
 
@@ -233,6 +237,9 @@ public static class Annotator
 
     /// <summary>Textos sem posição livre na última anotação (aviso de legibilidade).</summary>
     public static int LastConflicts { get; private set; }
+
+    /// <summary>Divisas cuja cota não achou espaço vazio na última anotação (pendência).</summary>
+    public static List<string> LastCrowded { get; private set; } = new();
 
     /// <summary>Caixas (desenho, m) dos textos da última anotação: a grade da prancha não passa por elas.</summary>
     public static List<Obb> LastTextBoxes { get; private set; } = new();

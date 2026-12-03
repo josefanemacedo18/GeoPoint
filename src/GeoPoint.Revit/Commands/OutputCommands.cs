@@ -55,6 +55,7 @@ public sealed class CmdAnotar : CommandBase
         {
             new("edges", "Divisas: distância", a.Edges),
             new("angle", "Divisas: azimute/rumo (abaixo da distância)", a.EdgeAzimuth),
+            new("full", "Cotas completas: toda divisa com distância e azimute, por menor que seja (linha de chamada para um espaço vazio quando não cabe junto da linha)", a.CotasCompletas),
             new("out", "Textos das divisas do lado de fora do lote", a.TextOutside),
             new("vert", "Nomes dos vértices", a.Vertices),
             new("dots", "Ponto preenchido em cada vértice", a.VertexDots),
@@ -95,7 +96,7 @@ public sealed class CmdAnotar : CommandBase
             if (reps.Count == 0) return (items, -vAng, "Marque os lotes.");
             // Mesmas opções do planejador da anotação de verdade, com os valores marcados na janela.
             var lo = Annotator.Options.From(s.Settings.Annotation);
-            lo.Edges = B("edges"); lo.EdgeAngle = B("angle"); lo.Vertices = B("vert"); lo.Dots = B("dots"); lo.Confrontantes = B("conf");
+            lo.Edges = B("edges"); lo.EdgeAngle = B("angle"); lo.CompleteEdges = B("full"); lo.Vertices = B("vert"); lo.Dots = B("dots"); lo.Confrontantes = B("conf");
             lo.Area = B("area"); lo.Outside = B("out"); lo.LabelOwner = B("lowner"); lo.LabelMatricula = B("lmat"); lo.LabelPerimeter = B("lper"); lo.LabelName = B("lname");
             double textMm = Math.Clamp(N("size"), 0.5, 20);
             lo.TextMm = textMm; lo.OffsetMm = Math.Clamp(N("offset"), 0, 50); lo.DotMm = Math.Clamp(N("dot"), 0.2, 10);
@@ -126,7 +127,7 @@ public sealed class CmdAnotar : CommandBase
             return (items, -vAng, info);
         });
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
-        a.Edges = w.Option("edges"); a.EdgeAzimuth = w.Option("angle"); a.TextOutside = w.Option("out"); a.Vertices = w.Option("vert");
+        a.Edges = w.Option("edges"); a.EdgeAzimuth = w.Option("angle"); a.CotasCompletas = w.Option("full"); a.TextOutside = w.Option("out"); a.Vertices = w.Option("vert");
         a.VertexDots = w.Option("dots"); a.Confrontantes = w.Option("conf"); a.AreaLabel = w.Option("area"); a.OpaqueText = w.Option("opaque");
         a.LabelOwner = w.Option("lowner"); a.LabelMatricula = w.Option("lmat"); a.LabelPerimeter = w.Option("lper"); a.LabelName = w.Option("lname"); a.RefCallout = w.Option("refc");
         a.TextSizeMm = Math.Clamp(w.Number("size"), 0.5, 20);

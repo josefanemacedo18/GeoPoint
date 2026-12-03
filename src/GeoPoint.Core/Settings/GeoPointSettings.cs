@@ -190,6 +190,11 @@ public sealed class AnnotationSettings
     public bool Edges { get; set; } = true;
     public bool AreaLabel { get; set; } = true;
     public bool EdgeAzimuth { get; set; } = true;
+    /// <summary>
+    /// Cotas completas: toda divisa com distância e azimute, por menor que seja (o que não cabe junto da linha vai para um espaço
+    /// vazio com linha de chamada). false = compacto: divisa curta só com a distância.
+    /// </summary>
+    public bool CotasCompletas { get; set; } = true;
     public string Font { get; set; } = "Arial";
     /// <summary>Textos das divisas do lado de fora do lote.</summary>
     public bool TextOutside { get; set; } = true;

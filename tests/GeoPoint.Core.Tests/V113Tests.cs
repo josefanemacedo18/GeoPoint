@@ -78,12 +78,14 @@ public class V113Tests
         var prims = SheetRenderer.Render(new SheetRenderInput { Template = t, Content = content, Date = new DateTime(2026, 12, 3), SheetNumber = "GP-05" });
         var title = t.Block(SheetBlockKind.Titulo)!.Rect;
         var texts = prims.OfType<PText>().Where(x => title.Contains(x.At)).ToList();
+        // 1.14: a data fica na coluna da FOLHA (embaixo do número); a área do título fica só com o título e o subtítulo.
         var date = texts.Single(x => x.Text.Contains("03/12/2026"));
-        double dateTop = date.At.Y + date.SizeMm * 1.2;
-        foreach (var x in texts.Where(x => x != date && x.Text != "FOLHA" && x.Text != "01" && x.Text.Length > 2))
-        {
-            double bottom = x.V == PTextV.Top ? x.At.Y - x.LineCount * x.SizeMm * 1.55 : x.At.Y;
-            Assert.True(bottom >= dateTop - 0.05, $"\"{x.Text}\" desce até {bottom:0.00} e a data sobe até {dateTop:0.00}");
-        }
+        var num = texts.Single(x => x.Text == "01");
+        Assert.True(date.At.X > title.X1 - 16.1, "a data fica na coluna da folha");
+        Assert.True(num.At.Y - num.SizeMm * SheetRenderer.TitleLineK / 2 >= date.At.Y + date.SizeMm * SheetRenderer.TitleLineK - 1e-6);
+        var tt = texts.Single(x => x.Text.StartsWith("SITUAÇÃO"));
+        var sub = texts.Single(x => x.Text.StartsWith("UNIFICAÇÃO"));
+        Assert.True(sub.At.Y <= tt.At.Y - tt.LineCount * tt.SizeMm * 1.55 + 1e-6, "o subtítulo fica abaixo do título");
+        Assert.True(sub.At.Y - sub.LineCount * sub.SizeMm * 1.55 >= title.Y0, "o subtítulo não sai do bloco");
     }
 }

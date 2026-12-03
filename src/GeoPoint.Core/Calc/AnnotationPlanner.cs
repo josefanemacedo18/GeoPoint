@@ -111,6 +111,10 @@ public sealed class AnnotationPlan
     public List<AnnoLine> Lines { get; } = new();
     /// <summary>Textos que não couberam sem sobreposição (posição de menor conflito).</summary>
     public int Conflicts { get; set; }
+    /// <summary>Divisas cuja cota (distância e azimute) não achou espaço vazio: ficaram na posição de menor conflito (pendência).</summary>
+    public List<string> Crowded { get; } = new();
+    /// <summary>Divisas cuja cota saiu com linha de chamada (não cabia junto da linha).</summary>
+    public int Leadered { get; set; }
     public IEnumerable<string> KeysOf(string owner) =>
         Texts.Where(t => t.Owner == owner).Select(t => t.Key)
             .Concat(Dots.Where(d => d.Owner == owner).Select(d => d.Key))
@@ -153,6 +157,11 @@ public sealed class AnnotationPlanOptions
     public bool SkipViaNames { get; set; }
     /// <summary>Chamada da coordenada do ponto de referência de cada lote (null = sem chamada).</summary>
     public Func<LotReport, RefCallout?>? RefCallout { get; set; }
+    /// <summary>
+    /// Cotas completas: toda divisa sai com distância E azimute, por menor que seja. O que não cabe junto da linha vai para um espaço
+    /// vazio com linha de chamada. false = compacto (divisa curta só com a distância; o azimute fica no quadro e no memorial).
+    /// </summary>
+    public bool CompleteEdges { get; set; } = true;
 }
 
 /// <summary>
@@ -233,7 +242,11 @@ public static class AnnotationPlanner
         public readonly List<Obb> Placed = new();
         public readonly List<(Vec2 A, Vec2 B)> Segs = new();
         public readonly List<Region> Regions = new();
+        /// <summary>Linhas de chamada já colocadas (outra chamada não cruza; textos não ficam em cima).</summary>
+        public readonly List<(Vec2 A, Vec2 B)> Leaders = new();
         public double Margin;
+
+        public void AddLeader(Vec2 a, Vec2 b) { Leaders.Add((a, b)); Segs.Add((a, b)); }
 
         public bool Free(Obb b, int ignoreSeg = -1)
         {
@@ -329,7 +342,10 @@ public static class AnnotationPlanner
 
         // 3) Divisas: distância (junto da linha) e azimute (logo depois), do lado de fora.
         var blockSide = new Dictionary<string, double>(); // chave da divisa → +1 fora, -1 dentro
+        // Cotas que precisam de chamada: ficam para o fim (depois dos nomes dos vértices), no espaço vazio que sobrou.
+        var later = new List<(LotReport Rep, SegmentReport S, string Key)>();
         if (o.Edges)
+        {
             foreach (var rep in reports)
                 foreach (var s in rep.Segments)
                 {
@@ -337,8 +353,9 @@ public static class AnnotationPlanner
                     if (!used.Add(key)) continue;
                     // Trecho de milímetros (vértice fora do snap): não ganha cota – só polui o desenho; a conferência avisa.
                     if (s.LengthHorizontal < LotLabels.TinySegmentM) continue;
-                    PlaceEdge(plan, cx, rep, s, key, fmt, o, hh, gap, blockSide);
+                    if (!PlaceEdge(plan, cx, rep, s, key, fmt, o, hh, gap, blockSide)) later.Add((rep, s, key));
                 }
+        }
 
         // 4) Confrontantes (nome e extensão).
         if (o.Confrontantes)
@@ -383,6 +400,9 @@ public static class AnnotationPlanner
                     plan.Texts.Add(new AnnoText { Owner = rep.Lot.Id, Key = vk, Kind = AnnoTextKind.Vertex, At = box.C, Text = v.Name, Rotation = o.ViewAngle, HalfW = hw, HalfH = hh });
                 }
             }
+
+        // 6) Cotas com linha de chamada (divisas curtas): no espaço vazio que sobrou, sem cobrir nenhum texto.
+        foreach (var (rep, s, key) in later) PlaceEdgeLeader(plan, cx, rep, s, key, fmt, o, blockSide);
         return plan;
     }
 
@@ -455,6 +475,7 @@ public static class AnnotationPlanner
         plan.Dots.Add(new AnnoDot { Owner = owner, Key = "ref:" + owner + ":dot", At = p, Radius = dotR });
         plan.Lines.Add(new AnnoLine { Owner = owner, Key = "ref:" + owner + ":l1", Kind = AnnoLineKind.RefLeader, A = p, B = el });
         plan.Lines.Add(new AnnoLine { Owner = owner, Key = "ref:" + owner + ":l2", Kind = AnnoLineKind.RefLeader, A = el, B = fr });
+        cx.AddLeader(p + (el - p).Normalized() * dotR * 1.4, el);
         plan.Texts.Add(new AnnoText { Owner = owner, Key = "ref:" + owner, Kind = AnnoTextKind.RefName, At = nb.C, Text = rc.Name, Rotation = o.ViewAngle, HalfW = nb.Hw, HalfH = nb.Hh, BoldFirstLine = true });
         if (rc.Lines.Count > 0)
             plan.Texts.Add(new AnnoText { Owner = owner, Key = "ref:" + owner + ":c", Kind = AnnoTextKind.RefCoord, At = cb.C, Text = string.Join("\n", rc.Lines), Rotation = o.ViewAngle, HalfW = cb.Hw, HalfH = cb.Hh, Lines = rc.Lines.Count });
@@ -580,15 +601,24 @@ public static class AnnotationPlanner
         return best;
     }
 
-    private static void PlaceEdge(AnnotationPlan plan, Ctx cx, LotReport rep, SegmentReport s, string key, ValueFormatter fmt,
+    /// <summary>
+    /// Cota junto da divisa (distância / AZ= azimute, alinhada à linha). Com cotas completas, devolve false quando o texto inteiro não
+    /// cabe junto da linha sem encostar em nada: a divisa recebe depois uma cota com linha de chamada (<see cref="PlaceEdgeLeader"/>).
+    /// </summary>
+    private static bool PlaceEdge(AnnotationPlan plan, Ctx cx, LotReport rep, SegmentReport s, string key, ValueFormatter fmt,
         AnnotationPlanOptions o, double hh, double gap, Dictionary<string, double> blockSide)
     {
         string owner = rep.Lot.Id;
-        string dist = s.IsArc ? $"D={fmt.Distance(s.LengthHorizontal)} R={fmt.Distance(s.Radius ?? 0)}" : fmt.Distance(s.LengthHorizontal);
+        string dist = EdgeDistance(s, fmt);
         string full = o.EdgeAngle ? $"{dist} / AZ= {fmt.Angle(s.AzimuthTrue)}" : dist;
         double len = s.Curve.Length;
-        // Divisa curta: só a distância (o azimute continua no memorial e no quadro de coordenadas).
-        string text = TextWidth(full, o.TextM) + 2 * o.PadM <= len * 0.95 ? full : dist;
+        bool fits = TextWidth(full, o.TextM) + 2 * o.PadM <= len * 0.95;
+        // Cotas completas: não cabe numa linha → tenta em duas linhas junto da divisa (distância em cima, azimute embaixo);
+        // não cabe nem assim → chamada para um espaço vazio (nunca perde o azimute).
+        if (o.CompleteEdges && !fits)
+            return o.EdgeAngle && PlaceEdgeTwoLines(plan, cx, rep, s, key, dist, $"AZ= {fmt.Angle(s.AzimuthTrue)}", o, blockSide);
+        // Compacto: divisa curta só com a distância (o azimute continua no memorial e no quadro de coordenadas).
+        string text = fits ? full : dist;
         double w = TextWidth(text, o.TextM) / 2 + o.PadM;
         bool shortEdge = 2 * w > len * 0.95;
         var outward = Normal(s, rep);
@@ -621,6 +651,8 @@ public static class AnnotationPlanner
             if (bestCost < 1) break;
         }
         var (db, sd, pt, ex) = best!.Value;
+        // Junto da linha só encostaria em outro texto: tenta a chamada (espaço vazio); fica aqui se nem a chamada achar espaço.
+        if (o.CompleteEdges && bestCost >= 1 && PlaceEdgeLeader(plan, cx, rep, s, key, fmt, o, blockSide, onlyIfFree: true)) return true;
         if (bestCost >= 6) plan.Conflicts++;
         blockSide[key] = sd;
         cx.Placed.Add(db);
@@ -630,7 +662,130 @@ public static class AnnotationPlanner
         {
             var near = db.C - (db.C - pt).Normalized() * Math.Min(db.Hh, (db.C - pt).Length);
             plan.Lines.Add(new AnnoLine { Owner = owner, Key = key + ":ld", Kind = AnnoLineKind.Leader, A = pt, B = near });
+            cx.AddLeader(pt, near);
         }
+        return true;
+    }
+
+    /// <summary>Cota em duas linhas alinhada à divisa (divisa média: não cabe numa linha, cabe em duas). Só se ficar livre.</summary>
+    private static bool PlaceEdgeTwoLines(AnnotationPlan plan, Ctx cx, LotReport rep, SegmentReport s, string key, string dist, string az,
+        AnnotationPlanOptions o, Dictionary<string, double> blockSide)
+    {
+        double len = s.Curve.Length;
+        double w = Math.Max(TextWidth(dist, o.TextM), TextWidth(az, o.TextM)) / 2 + o.PadM;
+        if (2 * w > len * 0.95) return false;
+        double hh2 = 2 * o.TextM * o.LineFactor / 2 + o.PadM;
+        var outward = Normal(s, rep);
+        var sides = o.Outside ? new[] { 1.0, -1.0 } : new[] { -1.0, 1.0 };
+        double tMax = Math.Max(0.5, 1 - w / Math.Max(len, 1e-9));
+        foreach (double extra in new[] { 0.0, 0.5 })
+            foreach (double side in sides)
+                foreach (double t in new[] { 0.5, 0.42, 0.58, 0.34, 0.66 }.Where(t => t <= tMax + 1e-9 && t >= 1 - tMax - 1e-9))
+                {
+                    var p = s.Curve.PointAt(t);
+                    var tan = s.Curve.TangentAt(t);
+                    var n = (s.IsArc ? NormalAt(s.Curve, t, outward) : outward) * side;
+                    double ang = RV(o, Math.Atan2(tan.Y, tan.X));
+                    var box = Obb.Of(p + n * (o.OffsetM + extra * hh2 + hh2), ang, w, hh2);
+                    if (!cx.Free(box)) continue;
+                    blockSide[key] = side;
+                    cx.Placed.Add(box);
+                    plan.Texts.Add(new AnnoText { Owner = rep.Lot.Id, Key = key, Kind = AnnoTextKind.Distance, At = box.C, Text = dist + "\n" + az,
+                        Rotation = ang, HalfW = w, HalfH = hh2, Lines = 2 });
+                    return true;
+                }
+        return false;
+    }
+
+    private static string EdgeDistance(SegmentReport s, ValueFormatter fmt) =>
+        s.IsArc ? $"D={fmt.Distance(s.LengthHorizontal)} R={fmt.Distance(s.Radius ?? 0)}" : fmt.Distance(s.LengthHorizontal);
+
+    /// <summary>
+    /// Cota com linha de chamada: distância e azimute em duas linhas, na horizontal da vista, num espaço VAZIO perto da divisa
+    /// (sem texto, sem linha do desenho e sem outra chamada por baixo). A linha de chamada pode atravessar divisas e a rua, mas
+    /// nunca passa por cima de um texto nem cruza outra chamada. Prefere: perto, para fora do lote, sem cruzar linhas.
+    /// Sem nenhum espaço vazio, fica na posição de menor conflito e a divisa entra nas pendências (a informação nunca some).
+    /// </summary>
+    /// <param name="onlyIfFree">Só coloca se achar espaço vazio (senão devolve false e não faz nada).</param>
+    private static bool PlaceEdgeLeader(AnnotationPlan plan, Ctx cx, LotReport rep, SegmentReport s, string key, ValueFormatter fmt,
+        AnnotationPlanOptions o, Dictionary<string, double> blockSide, bool onlyIfFree = false)
+    {
+        string owner = rep.Lot.Id;
+        string dist = EdgeDistance(s, fmt);
+        var lines = o.EdgeAngle ? new[] { dist, $"AZ= {fmt.Angle(s.AzimuthTrue)}" } : new[] { dist };
+        double hw = lines.Max(l => TextWidth(l, o.TextM)) / 2 + o.PadM;
+        double hh = lines.Length * o.TextM * o.LineFactor / 2 + o.PadM;
+        var (bestFree, bestAny) = LeaderSpot(cx, new[] { s }, rep, hw, hh, o);
+        if (bestFree is null && onlyIfFree) return false;
+        var (bx, la, lb) = bestFree ?? bestAny;
+        if (bestFree is null)
+        {
+            plan.Conflicts++;
+            plan.Crowded.Add($"{rep.Lot.DisplayName}: divisa {s.From.Name}–{s.To.Name} ({dist})");
+        }
+        blockSide[key] = 1;
+        cx.Placed.Add(bx);
+        cx.AddLeader(la, lb);
+        plan.Leadered++;
+        plan.Texts.Add(new AnnoText { Owner = owner, Key = key, Kind = AnnoTextKind.Distance, At = bx.C, Text = string.Join("\n", lines), Rotation = o.ViewAngle,
+            HalfW = hw, HalfH = hh, Lines = lines.Length });
+        plan.Lines.Add(new AnnoLine { Owner = owner, Key = key + ":ld", Kind = AnnoLineKind.Leader, A = la, B = lb });
+        return true;
+    }
+
+    /// <summary>
+    /// Procura um espaço vazio para um bloco de texto (na horizontal da vista) ligado por uma linha de chamada a um ponto das
+    /// divisas dadas: o bloco não encosta em texto nem em linha do desenho; a chamada não passa por cima de texto nem cruza outra
+    /// chamada (pode atravessar divisas, com custo). Devolve o melhor espaço livre (null se não houver) e o de menor conflito.
+    /// </summary>
+    /// <param name="insideCost">Custo de o bloco ficar dentro de um lote (nome de confrontante: alto – o nome é do vizinho).</param>
+    private static ((Obb Box, Vec2 A, Vec2 B)? Free, (Obb Box, Vec2 A, Vec2 B) Any) LeaderSpot(Ctx cx, IReadOnlyList<SegmentReport> run, LotReport rep,
+        double hw, double hh, AnnotationPlanOptions o, double insideCost = 1.2)
+    {
+        var u = Vec2.FromAngle(o.ViewAngle); var v = u.PerpLeft;
+        double startOff = Math.Min(o.OffsetM * 0.5, o.TextM * 0.4);
+        (Obb Box, Vec2 A, Vec2 B)? bestFree = null, bestAny = null;
+        double costFree = double.MaxValue, costAny = double.MaxValue;
+        double total = run.Sum(x => x.Curve.Length);
+        foreach (double reach in new[] { 1.2, 2.0, 3.0, 4.2, 5.8, 8.0, 11.0, 15.0 })
+        {
+            // A chamada sai do meio do trecho ou de outro ponto dele (trecho longo com o meio ocupado).
+            foreach (double at in new[] { 0.5, 0.35, 0.65, 0.2, 0.8 })
+            {
+                var (anchor, _, outward) = PointAlongRun(run.ToList(), total * at, rep);
+                for (int k = 0; k < 24; k++)
+                {
+                    var dir = Vec2.FromAngle(Math.Atan2(outward.Y, outward.X) + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 12);
+                    double support = Math.Abs(dir.Dot(u)) * hw + Math.Abs(dir.Dot(v)) * hh;
+                    var c = anchor + dir * (reach * o.TextM + support);
+                    var box = Obb.Of(c, o.ViewAngle, hw, hh);
+                    var a = anchor + dir * startOff;
+                    var b = c - dir * support;
+                    double dev = 1 - dir.Dot(outward);
+                    double cost = reach * 0.25 + dev * 0.6 + (cx.InsideAny(c) ? insideCost : 0) + Math.Abs(at - 0.5) * 0.8;
+                    int crossLines = 0;
+                    foreach (var (p, q) in cx.Segs)
+                        if (SegsCross(a, b, p, q)) crossLines++;
+                    cost += crossLines * 0.35;
+                    bool leaderHitsText = cx.Placed.Any(pb => pb.Intersects(a, b));
+                    bool leaderHitsLeader = cx.Leaders.Any(l => SegsCross(a, b, l.A, l.B));
+                    bool free = !leaderHitsText && !leaderHitsLeader && cx.Free(box);
+                    if (free && cost < costFree) { costFree = cost; bestFree = (box, a, b); }
+                    double any = cost + cx.Cost(box) + (leaderHitsText ? 8 : 0) + (leaderHitsLeader ? 5 : 0);
+                    if (any < costAny) { costAny = any; bestAny = (box, a, b); }
+                }
+            }
+            // Já achou um espaço vazio perto: não precisa ir mais longe.
+            if (bestFree is not null && reach >= 2.0 && costFree < insideCost) break;
+        }
+        return (bestFree, bestAny!.Value);
+    }
+
+    /// <summary>Os segmentos se cruzam (sem contar encostar na ponta)?</summary>
+    private static bool SegsCross(Vec2 a, Vec2 b, Vec2 c, Vec2 d)
+    {
+        double d1 = (b - a).Cross(c - a), d2 = (b - a).Cross(d - a), d3 = (d - c).Cross(a - c), d4 = (d - c).Cross(b - c);
+        return ((d1 > 1e-12 && d2 < -1e-12) || (d1 < -1e-12 && d2 > 1e-12)) && ((d3 > 1e-12 && d4 < -1e-12) || (d3 < -1e-12 && d4 > 1e-12));
     }
 
     private static (Obb box, bool ok) PlaceVertex(Ctx cx, Vec2 v, Vec2 preferred, double hw, double hh, double clearance, double angle, Region? own)
@@ -790,6 +945,24 @@ public static class AnnotationPlanner
                         double cost = cx.Cost(box) + extra * 0.4 + Math.Abs(frac - 0.5);
                         if (cost < bestCost) { bestCost = cost; best = box; }
                     }
+            }
+            // Junto da linha encostaria em texto ou passaria por cima de uma linha do desenho: o nome vai para um espaço vazio,
+            // com linha de chamada até o trecho (nunca por cima da linha).
+            if (bestCost >= 1)
+            {
+                var runSegs = cl.Count == 1 ? first.Segs : cl.OrderByDescending(r => r.Segs.Sum(x => x.LengthHorizontal)).First().Segs;
+                var runRep = cl.Count == 1 ? first.Rep : cl.OrderByDescending(r => r.Segs.Sum(x => x.LengthHorizontal)).First().Rep;
+                var (free, any) = LeaderSpot(cx, runSegs, runRep, w, hh, o, insideCost: 6);
+                if (free is { } f || bestCost >= 6)
+                {
+                    var (bx, la, lb) = free ?? any;
+                    if (free is null) { plan.Conflicts++; plan.Crowded.Add($"{runRep.Lot.DisplayName}: nome do confrontante {name}"); }
+                    cx.Placed.Add(bx);
+                    cx.AddLeader(la, lb);
+                    plan.Texts.Add(new AnnoText { Owner = owner, Key = key, Kind = AnnoTextKind.Confrontante, At = bx.C, Text = name, Rotation = o.ViewAngle, HalfW = w, HalfH = hh });
+                    plan.Lines.Add(new AnnoLine { Owner = owner, Key = key + ":ld", Kind = AnnoLineKind.Leader, A = la, B = lb });
+                    continue;
+                }
             }
             if (bestCost >= 6) plan.Conflicts++;
             cx.Placed.Add(best);

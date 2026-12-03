@@ -79,7 +79,7 @@ public partial class SheetTemplatesWindow : Window
         TScales.Text = string.Join(", ", _cur.Scales);
         var st = _cur.Styles;
         SFont.Text = st.Font; STitulo.Text = N(st.TituloMm); SCab.Text = N(st.CabecalhoMm); SRot.Text = N(st.RotuloMm);
-        SVal.Text = N(st.ValorMm); STab.Text = N(st.TabelaMm); SGrade.Text = N(st.GradeMm); SDes.Text = N(st.DesenhoMm);
+        SVal.Text = N(st.ValorMm); STab.Text = N(st.TabelaMm); SGrade.Text = N(st.GradeMm); SDes.Text = N(st.DesenhoMm); SSub.Text = N(st.SubtituloMm);
         TOffice.Text = _cur.OfficeName; ShowLogo();
         Blocks.ItemsSource = _cur.Blocks.Select(b => new BlockRow(b)).ToList();
         History.ItemsSource = _cur.History.OrderByDescending(h => h.Version).ToList();
@@ -124,6 +124,7 @@ public partial class SheetTemplatesWindow : Window
             st.TituloMm = Num(STitulo, "Título", 1, 12); st.CabecalhoMm = Num(SCab, "Cabeçalho", 1, 8); st.RotuloMm = Num(SRot, "Rótulos", 1, 8);
             st.ValorMm = Num(SVal, "Valores", 1, 8); st.TabelaMm = Num(STab, "Tabelas", 1, 8); st.GradeMm = Num(SGrade, "Grade", 1, 8);
             st.DesenhoMm = Num(SDes, "Desenho", 0, 8);
+            st.SubtituloMm = Num(SSub, "Subtítulo", 1, 8);
             t.OfficeName = TOffice.Text.Trim();
             return true;
         }

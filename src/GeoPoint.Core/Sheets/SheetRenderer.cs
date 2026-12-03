@@ -133,7 +133,8 @@ public static class SheetRenderer
         }
         if (i.FrameAndBlocks) Rect(res, map, PLineStyle.Bloco);
 
-        // ---- Norte.
+        // ---- Norte (fundo branco opaco: no Revit vira máscara e nada do desenho passa por trás).
+        res.Add(new PFill(Corners(north), 255, 255, 255));
         NorthArrow(res, north, i.North, st);
 
         // ---- Tabela dentro do mapa (fundo branco).
@@ -611,38 +612,84 @@ public static class SheetRenderer
         var main = new PaperRect(r.X0, r.Y0, r.X1 - fw, r.Y1);
         var folha = new PaperRect(r.X1 - fw, r.Y0, r.X1, r.Y1);
         res.Add(new PLine(new Vec2(folha.X0, folha.Y0), new Vec2(folha.X0, folha.Y1), PLineStyle.Fina));
-        res.Add(new PText(new Vec2(folha.Center.X, folha.Center.Y + 0.6), "FOLHA", st.RotuloMm, false, PTextH.Center, PTextV.Bottom));
-        res.Add(new PText(new Vec2(folha.Center.X, folha.Center.Y), i.Folha, st.TituloMm, true, PTextH.Center, PTextV.Top));
-        // Título (quebra/reduz para caber), subtítulo e data/número da prancha embaixo.
+        // Coluna da folha: "FOLHA" no alto, o número no meio e a data embaixo (a data saiu da área do título: lá ficam só
+        // o título e o procedimento, com espaço).
+        var fi = folha.Inset(0.8);
+        res.Add(new PText(new Vec2(fi.Center.X, fi.Y1), "FOLHA", st.RotuloMm, false, PTextH.Center, PTextV.Top));
+        double dateMm = Math.Min(TitleFootMm, Math.Max(1.0, Math.Round((fi.Width - 0.4) / Math.Max(1e-9, AnnotationPlanner.TextWidth("00/00/0000", 1, false)), 1)));
+        res.Add(new PText(new Vec2(fi.Center.X, fi.Y0), $"{i.Date:dd/MM/yyyy}", dateMm, false, PTextH.Center, PTextV.Bottom, R: 90, G: 90, B: 90));
+        double numTop = fi.Y1 - st.RotuloMm * TitleLineK, numBottom = fi.Y0 + dateMm * TitleLineK;
+        res.Add(new PText(new Vec2(fi.Center.X, (numTop + numBottom) / 2), i.Folha, st.TituloMm, true, PTextH.Center, PTextV.Middle));
+        // Título em até três linhas (quebra nas partes "SITUAÇÃO PROPOSTA – LOTE 01 – QUADRA 05") e o procedimento embaixo, menor.
+        // As alturas usam uma linha mais alta que a estimada (o Revit desenha o texto um pouco mais alto que o cálculo): título e
+        // subtítulo nunca se encostam na prancha de verdade.
         var inner = main.Inset(1.0);
-        string sub = i.Content.Subtitulo;
-        string foot = $"{i.Date:dd/MM/yyyy}" + (i.SheetNumber.Length > 0 ? $"  •  {i.SheetNumber}" : "");
-        double footH = LineH(1.4);
-        double subSize = st.RotuloMm;
-        var subLines = sub.Length > 0 ? Wrap(sub, inner.Width, subSize) : new List<string>();
-        double size = st.TituloMm;
-        // O título numa linha só, se der reduzindo até 70% da letra; senão quebra (e reduz até caber).
-        double minOne = st.TituloMm * 0.7;
-        while (size > minOne && AnnotationPlanner.TextWidth(i.Content.Titulo, size, true) > inner.Width) size = Math.Round(size - 0.1, 2);
-        if (AnnotationPlanner.TextWidth(i.Content.Titulo, size, true) > inner.Width) size = st.TituloMm;
-        List<string> tl;
-        while (true)
+        var tb = TitleLayout(i.Content.Titulo, i.Content.Subtitulo, inner.Width, inner.Height, st);
+        double top = Math.Min(inner.Y1, inner.Y0 + (inner.Height + tb.BlockH) / 2);
+        res.Add(new PText(new Vec2(inner.Center.X, top), string.Join("\n", tb.Title), tb.TitleMm, true, PTextH.Center, PTextV.Top));
+        if (tb.Sub.Count > 0)
+            res.Add(new PText(new Vec2(inner.Center.X, top - tb.Title.Count * tb.TitleMm * tb.K - TitleGapMm), string.Join("\n", tb.Sub), tb.SubMm, false, PTextH.Center, PTextV.Top));
+    }
+
+    /// <summary>Altura de linha (× tamanho) usada no carimbo do título: maior que a estimativa, com folga para o Revit.</summary>
+    public const double TitleLineK = 1.75;
+    private const double TitleGapMm = 0.6;
+    private const double TitleFootMm = 1.4;
+
+    /// <summary>Disposição do título: linhas e tamanhos (o título com no máximo 3 linhas; 80% do tamanho quando quebra).</summary>
+    /// <param name="K">Altura de linha usada (× tamanho): <see cref="TitleLineK"/>, ou a estimativa simples se o texto for longo demais.</param>
+    public sealed record TitleBlockLayout(List<string> Title, double TitleMm, List<string> Sub, double SubMm, double K = TitleLineK)
+    {
+        public double BlockH => Title.Count * TitleMm * K + (Sub.Count > 0 ? TitleGapMm + Sub.Count * SubMm * K : 0);
+    }
+
+    public static TitleBlockLayout TitleLayout(string title, string sub, double width, double height, SheetTextStyles st)
+    {
+        double subMax = st.SubtituloMm > 0 ? st.SubtituloMm : st.RotuloMm;
+        TitleBlockLayout? last = null;
+        // 1ª tentativa: o subtítulo reduz só um pouco (até 80%) e o título reduz o que precisar; 2ª: o subtítulo pode ir a 1,2 mm;
+        // texto longo demais: a altura de linha simples (sem a folga).
+        // Antes de quebrar, uma linha só com a letra até 60% do tamanho.
+        foreach (var (subFloor, k, oneLine) in new[] { (Math.Max(1.2, subMax * 0.8), TitleLineK, true), (Math.Max(1.2, subMax * 0.8), TitleLineK, false), (1.2, TitleLineK, false), (1.2, 1.55, false) })
+            for (double size = st.TituloMm; size >= (oneLine ? st.TituloMm * 0.6 : 1.5) - 1e-9; size = Math.Round(size - 0.1, 2))
+            {
+                var tl = TitleLines(title, width, size);
+                if (oneLine && tl.Count > 1) continue;
+                // Quebrou: o título fica menor (no máximo 80%), para não "gritar" no carimbo.
+                if (tl.Count > 1 && size > st.TituloMm * 0.8 + 1e-9) continue;
+                for (double ss = Math.Min(subMax, Math.Round(size * 0.9, 1)); ss >= subFloor - 1e-9; ss = Math.Round(ss - 0.1, 2))
+                {
+                    var sl = sub.Length > 0 ? Wrap(sub, width, ss) : new List<string>();
+                    last = new TitleBlockLayout(tl, size, sl, ss, k);
+                    if (tl.Count <= 3 && last.BlockH <= height) return last;
+                }
+            }
+        return last ?? new TitleBlockLayout(new List<string> { title }, 1.5, new List<string>(), 1.2);
+    }
+
+    /// <summary>
+    /// Linhas do título: junta as partes separadas por " – " enquanto couberem na largura; parte maior que a largura é quebrada
+    /// nas palavras. Nenhuma linha começa ou termina com o travessão.
+    /// </summary>
+    public static List<string> TitleLines(string title, double width, double size)
+    {
+        var res = new List<string>();
+        string cur = "";
+        foreach (var part in title.Split(" – ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            tl = Wrap(i.Content.Titulo, inner.Width, size, true);
-            subLines = sub.Length > 0 ? Wrap(sub, inner.Width, subSize) : new List<string>();
-            // Título, subtítulo e a linha da data nunca se sobrepõem: reduz o título, depois o subtítulo.
-            if (tl.Count * LineH(size) + subLines.Count * LineH(subSize) + footH <= inner.Height) break;
-            if (size > 1.6) size = Math.Round(size - 0.1, 2);
-            else if (subSize > 1.1) subSize = Math.Round(subSize - 0.1, 2);
-            else break;
+            string cand = cur.Length == 0 ? part : cur + " – " + part;
+            if (AnnotationPlanner.TextWidth(cand, size, true) <= width) { cur = cand; continue; }
+            if (cur.Length > 0) res.Add(cur);
+            if (AnnotationPlanner.TextWidth(part, size, true) <= width) cur = part;
+            else
+            {
+                var w = Wrap(part, width, size, true);
+                res.AddRange(w.Take(w.Count - 1));
+                cur = w[^1];
+            }
         }
-        double blockH = tl.Count * LineH(size) + subLines.Count * LineH(subSize);
-        double top = inner.Y0 + footH + (inner.Height - footH + blockH) / 2;
-        top = Math.Min(top, inner.Y1);
-        res.Add(new PText(new Vec2(inner.Center.X, top), string.Join("\n", tl), size, true, PTextH.Center, PTextV.Top));
-        if (subLines.Count > 0)
-            res.Add(new PText(new Vec2(inner.Center.X, top - tl.Count * LineH(size)), string.Join("\n", subLines), subSize, false, PTextH.Center, PTextV.Top));
-        res.Add(new PText(new Vec2(inner.Center.X, inner.Y0), foot, 1.4, false, PTextH.Center, PTextV.Bottom, R: 90, G: 90, B: 90));
+        if (cur.Length > 0) res.Add(cur);
+        return res;
     }
 
     private static void NorthArrow(List<SheetPrim> res, PaperRect box, Vec2 dir, SheetTextStyles st)

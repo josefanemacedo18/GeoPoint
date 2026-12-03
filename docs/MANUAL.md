@@ -23,6 +23,43 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.14 – toda divisa com distância e azimute, quadros opacos e carimbo limpo
+
+- **Toda divisa com distância e azimute**, por menor que seja, em desdobro, desmembramento, unificação, remembramento e
+  regularização (também na prancha geral). A ordem de tentativa é:
+  1. numa linha junto da divisa ("15,00 m / AZ= 34°00'00"");
+  2. se não couber, em duas linhas junto da divisa (distância em cima, azimute embaixo);
+  3. se ainda não couber, num **espaço vazio** próximo, ligado à divisa por uma **linha de chamada**. A chamada pode atravessar a
+     rua ou a divisa do vizinho, mas nunca passa por cima de um texto nem cruza outra chamada, e o bloco nunca fica em cima de
+     texto ou de linha do desenho.
+  Se não houver nenhum espaço vazio, a cota fica na posição de menor conflito e aparece no aviso das pranchas para você conferir.
+  A informação nunca some.
+- **Nome do confrontante nunca sobre a linha do desenho:** quando o nome não cabe livre junto da divisa (ex.: recuo de 2,50 m),
+  ele vai para um espaço vazio, na horizontal, com linha de chamada até o trecho. Ele evita ficar dentro do próprio lote, porque o
+  nome é do vizinho.
+- **Cotas completas ou compactas:** em *Anotar Lotes* há a opção "Cotas completas" (ligada por padrão). Desligada, volta o
+  comportamento antigo: divisa curta só com a distância, e o azimute fica no quadro e no memorial.
+- **Quadros opacos:** o quadro de coordenadas, o quadro de áreas e o norte têm fundo branco de **máscara** no Revit. Linhas de
+  rua, divisas e grade que passam por trás ficam cobertas. Antes o fundo era uma região branca comum, que no Revit deixa as
+  linhas de trás aparecendo.
+- **Carimbo do título limpo:**
+  - a área do título fica só com o título e o procedimento (ex.: DESDOBRO);
+  - a **data** foi para a coluna da FOLHA, embaixo do número;
+  - o título quebra nas partes ("SITUAÇÃO PROPOSTA" / "LOTE 01 (REMANESCENTE)" / "QUADRA 05"), em até três linhas, e fica menor
+    quando quebra;
+  - as alturas têm folga para o Revit, que desenha o texto um pouco mais alto que o cálculo, para nada se encostar.
+  O tamanho do subtítulo é escolhido em *Pranchas › Modelos… › Textos › Subtítulo*.
+- **Quadro de coordenadas com a coluna "Vante"** (o vértice seguinte): fica claro qual lado cada azimute e cada distância medem
+  (P-01 → P-02…), com os mesmos nomes da planta.
+- **Aviso de lado curto:** um lado entre 5 cm e 50 cm aparece na *Conferência antes de emitir*. Ele pode ser real (recuo, chanfro)
+  ou um vértice fora do lugar. Se for real, escolha "Gerar mesmo assim": ele sai com distância e azimute. Trechos abaixo de 5 cm
+  continuam como provável erro de desenho.
+- **Revisão automática da prancha mais completa:** além da grade, ela avisa quando:
+  - um texto do desenho fica por baixo do quadro ou do norte;
+  - textos do carimbo ou dos quadros se encostam.
+- **Norte:** continua com a seta meio preta.
+- **PDF:** continua no botão *Exportar PDF*, que usa a exportação de PDF do próprio Revit.
+
 ## Ajuste da versão 1.13.1
 
 - O bloco acima do título voltou a aparecer sempre: é o espaço da **logomarca do escritório**. A imagem de satélite fica no espaço

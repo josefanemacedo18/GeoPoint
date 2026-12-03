@@ -33,6 +33,8 @@ public sealed class SheetTextStyles
 {
     public string Font { get; set; } = "Arial";
     public double TituloMm { get; set; } = 3.5;
+    /// <summary>Subtítulo do carimbo (procedimento: DESDOBRO, UNIFICAÇÃO…).</summary>
+    public double SubtituloMm { get; set; } = 2.0;
     public double CabecalhoMm { get; set; } = 1.9;
     public double RotuloMm { get; set; } = 1.6;
     public double ValorMm { get; set; } = 1.8;
@@ -319,7 +321,7 @@ public sealed class SheetTemplate
             }
         var m = MapRect();
         if (m.Width < 40 || m.Height < 40) res.Add("Sobra pouco espaço para o mapa (menos de 4 cm).");
-        foreach (var (name, v) in new[] { ("título", Styles.TituloMm), ("cabeçalho", Styles.CabecalhoMm), ("rótulo", Styles.RotuloMm), ("valor", Styles.ValorMm), ("tabela", Styles.TabelaMm), ("grade", Styles.GradeMm) })
+        foreach (var (name, v) in new[] { ("título", Styles.TituloMm), ("subtítulo", Styles.SubtituloMm), ("cabeçalho", Styles.CabecalhoMm), ("rótulo", Styles.RotuloMm), ("valor", Styles.ValorMm), ("tabela", Styles.TabelaMm), ("grade", Styles.GradeMm) })
             if (v < 1.2) res.Add($"Texto de {name} com {v:0.0} mm: abaixo de 1,2 mm fica ilegível na impressão.");
         return res;
     }

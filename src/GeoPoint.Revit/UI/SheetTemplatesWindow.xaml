@@ -125,6 +125,8 @@
                             <TextBox Grid.Row="2" Grid.Column="1" x:Name="SGrade" Width="55" HorizontalAlignment="Left"/>
                             <Label Grid.Row="2" Grid.Column="2" Content="Desenho:"/>
                             <TextBox Grid.Row="2" Grid.Column="3" x:Name="SDes" Width="55" HorizontalAlignment="Left" ToolTip="Distâncias, confrontantes, rótulos e chamadas no mapa das pranchas. 0 = o tamanho das Configurações de anotação (o mesmo das vistas)."/>
+                            <Label Grid.Row="2" Grid.Column="4" Content="Subtítulo:"/>
+                            <TextBox Grid.Row="2" Grid.Column="5" x:Name="SSub" Width="55" HorizontalAlignment="Left" ToolTip="Procedimento abaixo do título (ex.: DESDOBRO). O título usa no máximo a altura 'Título' numa linha e 80% dela quando quebra em duas ou três linhas."/>
                         </Grid>
                     </GroupBox>
                     <GroupBox Header="Escritório">

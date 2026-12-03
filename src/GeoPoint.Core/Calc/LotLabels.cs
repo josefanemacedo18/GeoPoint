@@ -9,6 +9,9 @@ public static class LotLabels
     /// <summary>Trecho mais curto que isto (5 cm) é erro de desenho: fica sem cota e vira pendência na conferência.</summary>
     public const double TinySegmentM = 0.05;
 
+    /// <summary>Lado mais curto que isto (50 cm) gera um aviso na conferência antes de emitir (pode ser real: você decide).</summary>
+    public const double ShortSideM = 0.50;
+
     /// <summary>
     /// Partes do rótulo nas pranchas: as escolhidas na janela de Pranchas; numa prancha de vários lotes do mesmo proprietário, o nome
     /// dele não se repete em cada lote (já está no carimbo).

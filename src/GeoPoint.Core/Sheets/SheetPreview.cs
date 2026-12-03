@@ -96,7 +96,9 @@ public static class SheetPreview
         {
             TextM = textM, OffsetM = 1.2 / k, DotRadiusM = 0.6 / k, PadM = 0.4 / k, LineFactor = 1.5, Obstacles = obstacles, ViewAngle = ang,
             // Prancha geral: só os pontos dos vértices (sem nome e sem coordenadas).
-            Vertices = spec.Detailed, EdgeAngle = spec.Detailed, Dots = true, Edges = true, Confrontantes = true, Area = true,
+            // Cotas completas: o azimute aparece em toda divisa, também na prancha geral.
+            Vertices = spec.Detailed, EdgeAngle = spec.Detailed || ctx.Settings.Annotation.CotasCompletas, Dots = true, Edges = true, Confrontantes = true, Area = true,
+            CompleteEdges = ctx.Settings.Annotation.CotasCompletas,
             LabelOf = labelOf ?? (r => DefaultLabel(r, ctx, fmt, lots)),
             PerLotVertexNames = lots.Count > 1,
             // Prancha geral (vários lotes) é visão do conjunto: sem coordenadas de referência.
@@ -156,6 +158,7 @@ public static class SheetPreview
         };
         if (!fit.Fits) comp.Warnings.Add($"O desenho não coube folgado; escala 1:{fit.Scale}.");
         if (plan.Conflicts > 0) comp.Warnings.Add($"{plan.Conflicts} texto(s) sem espaço livre.");
+        foreach (var cw in plan.Crowded) comp.Warnings.Add($"Cota sem espaço vazio – {cw}: ficou na posição de menor conflito; confira.");
         comp.Warnings.AddRange(SheetReview.Check(input, comp.Sheet, comp.Map, croquiPx, spec.Hatch, true));
         return comp;
     }
