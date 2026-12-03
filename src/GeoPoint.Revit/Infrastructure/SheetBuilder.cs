@@ -588,12 +588,14 @@ public sealed class SheetBuilder
 
         // Linhas de detalhe não são copiadas pela duplicação simples: copia as que formam os lotes e o contexto.
         var shownRegions = lots.Select(l => l.ToRegion()).ToList();
+        // A prancha mostra a situação da fase dos lotes: divisas que só existem nas fases seguintes não aparecem.
+        var split = GeoPoint.Core.Operations.PhaseVisibility.Split(_s.Project, lots.FirstOrDefault()?.FaseId ?? _s.Project.Fase.Id);
         if (_source.Id != view.Id)
         {
             var detail = new FilteredElementCollector(_doc, _source.Id).OfClass(typeof(CurveElement)).Cast<CurveElement>()
                 .Where(c => c.CurveElementType == CurveElementType.DetailCurve && !PhaseViews.IsGeoPointLine(c)).ToList();
             var allDiv = PhaseViews.AllLotRegions(_s.Project);
-            var keep = detail.Where(c => PhaseViews.Keep(c, shownRegions) || !PhaseViews.OnBoundary(c, allDiv)).Select(c => c.Id).ToList();
+            var keep = detail.Where(c => (PhaseViews.Keep(c, shownRegions) || !PhaseViews.OnBoundary(c, allDiv)) && !PhaseViews.OnlyLater(c, split)).Select(c => c.Id).ToList();
             if (keep.Count > 0)
             {
                 try { ElementTransformUtils.CopyElements(_source, keep, view, Transform.Identity, new CopyPasteOptions()); }
@@ -610,7 +612,7 @@ public sealed class SheetBuilder
             if (PhaseViews.IsGeoPointLine(c)) continue;
             bool hidden;
             try { hidden = c.IsHidden(view); } catch { continue; }
-            if (!PhaseViews.Keep(c, shownRegions) && PhaseViews.OnBoundary(c, divisas)) { if (!hidden && c.CanBeHidden(view)) hide.Add(c.Id); }
+            if ((!PhaseViews.Keep(c, shownRegions) && PhaseViews.OnBoundary(c, divisas)) || PhaseViews.OnlyLater(c, split)) { if (!hidden && c.CanBeHidden(view)) hide.Add(c.Id); }
             else if (hidden && PhaseViews.OnBoundary(c, shownRegions)) unhide.Add(c.Id);
         }
         try { if (hide.Count > 0) view.HideElements(hide); } catch (Exception ex) { Logger.Error("Ocultar linhas na prancha", ex); }

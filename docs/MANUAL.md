@@ -23,6 +23,21 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.15 – transição de fases nos desenhos
+
+Cada fase mostra a **sua** situação: nem o que ainda não existia, nem o que deixou de existir.
+- **Vistas e pranchas de fases anteriores não mostram o futuro:** divisas que só existem numa fase seguinte (ex.: o corte de
+  um desdobro feito na Fase 1, ou um lote novo gerado nela) ficam ocultas na vista da Fase 0 e nas pranchas da Fase 0. As
+  divisas que continuam de uma fase para a outra (o contorno do lote original) seguem aparecendo nas duas.
+- **A vista onde você trabalha vira a vista da fase:** num projeto de uma fase só, ao registrar uma união ou um corte na planta
+  original, essa planta passa a ser a vista de trabalho da fase. Com isso, as divisas internas da união **somem dela**, como já
+  acontecia nas vistas das fases. As linhas não são apagadas: continuam no modelo e aparecem na prancha da situação atual.
+- **As vistas das fases se atualizam sozinhas** depois de *Reconhecer Lotes*, *Gerar Lote*, excluir lotes em *Gerenciar Lotes*
+  e das operações. Antes era preciso usar *Fases › Atualizar visibilidade*.
+- **Excluir uma fase:** o GeoPoint conta as linhas que eram divisa **só** dos lotes daquela fase (ex.: os cortes de um
+  desmembramento desfeito) e pergunta se quer apagá-las. Se mantiver, elas aparecem nas outras fases como linhas soltas.
+  Linhas que não são divisa de nenhum lote (calçadas, edificações, textos) nunca são tocadas.
+
 ## Novidades da versão 1.14.1 – distância e azimute nunca sobre a área hachurada
 
 - Com **Textos das divisas do lado de fora do lote** ligado (padrão), a distância e o azimute nunca ficam dentro do desenho
@@ -623,6 +638,8 @@ Desmembramento, Remembramento, Loteamento, Usucapião…) e a **descrição** de
 - **Excluir fase**: qualquer fase pode ser excluída, desde que não seja a única e nenhuma outra fase parta dela.
 - Cada fase tem seus **lotes, operações, edificações, numeração de vértices**, memoriais e pranchas.
 - Cada fase tem uma **vista de trabalho** ("F1 – Remembramento"), cópia da planta. **Abrir a vista de uma fase torna essa fase a ativa.**
+- Cada vista (e cada prancha) mostra só a situação da sua fase: as divisas das fases **seguintes** ficam ocultas e as que
+  deixaram de ser divisa (uniões, cortes) também. Nada é apagado: só a visibilidade na vista muda.
 
 ### Numeração dos vértices
 Padrão: **por lote** – cada lote tem os seus vértices P-01, P-02… (com vários lotes na mesma vista, cada lote mostra os seus

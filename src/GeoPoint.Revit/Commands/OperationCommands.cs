@@ -271,6 +271,8 @@ public sealed class CmdDesmembramento : CommandBase
             ctx2.Invalidate();
             var shown = newLots.Where(l => l.Status == LotStatus.Ativo).ToList();
             OpHelpers.Redraw(s, ctx2, annotViews, hatchViews, shown);
+            // A vista onde se trabalha vira a vista da fase: as linhas que deixaram de ser divisa somem dela também.
+            PhaseViews.AdoptWorkingView(s, s.ActiveView);
             PhaseViews.RefreshAll(s);
             ProjectStore.Save(doc, s.Project);
             t.Commit();
@@ -335,6 +337,8 @@ public sealed class CmdRemembramento : CommandBase
             var hatchViews = lots.SelectMany(l => l.Hatches.Select(a => a.ViewId)).Distinct().ToList();
             foreach (var l in lots) Annotator.ClearEverywhere(s.Doc, l);
             OpHelpers.Redraw(s, s.NewContext(), annotViews, hatchViews, new List<LotRecord> { result });
+            // A vista onde se trabalha vira a vista da fase: as divisas internas da união somem dela (continuam no modelo).
+            PhaseViews.AdoptWorkingView(s, s.ActiveView);
             PhaseViews.RefreshAll(s);
             ProjectStore.Save(s.Doc, s.Project);
             t.Commit();
@@ -342,7 +346,7 @@ public sealed class CmdRemembramento : CommandBase
         if (w.SheetsValue) CmdPranchas.GenerateForOperation(s, op, ask: true);
         return OpHelpers.Finish(s, op, MemorialKind.Remembramento,
             $"{string.Join(", ", lots.Select(l => l.DisplayName))} → {result.DisplayName} ({Fmt.N(u.Area, 2)} m²).\n" +
-            "As linhas das divisas internas continuam no desenho (nas pranchas da proposta elas ficam ocultas).");
+            "As linhas das divisas internas ficam ocultas na vista da fase e nas pranchas da proposta (não foram apagadas: a situação atual continua com elas).");
     }
 }
 

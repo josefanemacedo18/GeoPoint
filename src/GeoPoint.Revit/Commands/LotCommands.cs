@@ -177,6 +177,7 @@ public sealed class CmdReconhecer : CommandBase
             t.Start();
             s.Project.Lots.AddRange(created);
             ApplyPending();
+            PhaseViews.AfterLotsChanged(s);
             ProjectStore.Save(doc, s.Project);
             t.Commit();
         }
@@ -247,6 +248,7 @@ public sealed class CmdReconhecer : CommandBase
                 }
                 s.Project.Lots.AddRange(created);
                 ApplyPending();
+                PhaseViews.AfterLotsChanged(s);
                 ProjectStore.Save(doc, s.Project);
                 t.Commit();
             }
@@ -316,6 +318,7 @@ public sealed class CmdGerenciar : CommandBase
         {
             t.Start();
             foreach (var lot in w.DeletedLots) DeleteGeoPointElements(s.Doc, lot);
+            if (w.DeletedLots.Count > 0) PhaseViews.AfterLotsChanged(s);
             ProjectStore.Save(s.Doc, s.Project);
             t.Commit();
         }
@@ -486,6 +489,7 @@ public sealed class CmdGerarLote : CommandBase
                     try { Annotator.Annotate(s.Doc, view, created, ctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation)); }
                     catch (Exception ex) { Logger.Error("Anotar lote gerado", ex); }
                 }
+                PhaseViews.AfterLotsChanged(s);
                 ProjectStore.Save(s.Doc, s.Project);
             }
             t.Commit();

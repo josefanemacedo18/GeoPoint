@@ -89,7 +89,19 @@ public sealed class CmdFases : CommandBase
                     if (views)
                         foreach (var uid in sel.ViewIds)
                             if (ElementUtil.ByUniqueId(doc, uid) is View v && v.Id != s.ActiveView.Id) { try { doc.Delete(v.Id); } catch { } }
-                    msg = $"{sel.Label} excluída ({removed.Count} lote(s)).";
+                    // Linhas desenhadas só para os lotes da fase excluída (ex.: divisas de um desmembramento): sem os lotes, elas
+                    // voltariam a aparecer nas vistas das outras fases como linhas soltas.
+                    var orphans = PhaseViews.OrphanLines(doc, removed, s.Project.Lots).Where(id => doc.GetElement(id) is not null).ToList();
+                    int erased = 0;
+                    if (orphans.Count > 0 && Ui.Confirm("Linhas da fase excluída",
+                            $"{orphans.Count} linha(s) do desenho eram divisas só dos lotes da {sel.Label} (nenhum outro lote usa).\n" +
+                            "Apagar essas linhas? Se mantiver, elas aparecem nas vistas das outras fases como linhas soltas.",
+                            "Apagar as linhas", "Manter as linhas"))
+                    {
+                        foreach (var id in orphans) { try { if (doc.GetElement(id) is not null) { doc.Delete(id); erased++; } } catch { } }
+                    }
+                    PhaseViews.AfterLotsChanged(s);
+                    msg = $"{sel.Label} excluída ({removed.Count} lote(s))." + (erased > 0 ? $" {erased} linha(s) só dela apagada(s)." : "");
                     break;
                 }
                 case FaseAction.Save:
