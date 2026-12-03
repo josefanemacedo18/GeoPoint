@@ -269,6 +269,16 @@ public static class AnnotationPlanner
         }
 
         public bool InsideAny(Vec2 p) => Regions.Any(r => r.Bounds.Contains(p) && r.Contains(p));
+
+        /// <summary>A caixa inteira fica fora dos lotes anotados (fora da área hachurada): cantos, meio e pontos das bordas.</summary>
+        public bool OutsideAll(Obb b)
+        {
+            for (int i = -2; i <= 2; i++)
+                for (int j = -2; j <= 2; j++)
+                    if ((Math.Abs(i) == 2 || Math.Abs(j) == 2 || (i == 0 && j == 0)) && InsideAny(b.C + b.U * (b.Hw * i / 2) + b.V * (b.Hh * j / 2)))
+                        return false;
+            return true;
+        }
     }
 
     /// <param name="existingKeys">Chaves já anotadas na vista por outros lotes (não serão repetidas).</param>
@@ -642,6 +652,8 @@ public static class AnnotationPlanner
                     double off = o.OffsetM + extra * hh;
                     var dBox = Obb.Of(p + n * (off + hh), ang, w, hh);
                     double cost = cx.Cost(dBox);
+                    // Cota sobre a área hachurada (dentro de um lote): só em último caso (divisa entre dois lotes da prancha).
+                    if (o.Outside && !cx.OutsideAll(dBox)) cost += 8;
                     // Preferências: lado de fora, centro da divisa, perto da linha.
                     cost += (side < 0 ? 0.6 : 0) + Math.Abs(t - 0.5) * 0.8 + extra * 0.3;
                     if (cost < bestCost) { bestCost = cost; best = (dBox, side, p, extra); }
@@ -654,6 +666,8 @@ public static class AnnotationPlanner
         // Junto da linha só encostaria em outro texto: tenta a chamada (espaço vazio); fica aqui se nem a chamada achar espaço.
         if (o.CompleteEdges && bestCost >= 1 && PlaceEdgeLeader(plan, cx, rep, s, key, fmt, o, blockSide, onlyIfFree: true)) return true;
         if (bestCost >= 6) plan.Conflicts++;
+        if (o.Outside && !cx.OutsideAll(db))
+            plan.Crowded.Add($"{rep.Lot.DisplayName}: divisa {s.From.Name}–{s.To.Name} ({dist}) – cota sobre a área hachurada");
         blockSide[key] = sd;
         cx.Placed.Add(db);
         plan.Texts.Add(new AnnoText { Owner = owner, Key = key, Kind = AnnoTextKind.Distance, At = db.C, Text = text, Rotation = Math.Atan2(db.U.Y, db.U.X), HalfW = db.Hw, HalfH = db.Hh });
@@ -687,7 +701,7 @@ public static class AnnotationPlanner
                     var n = (s.IsArc ? NormalAt(s.Curve, t, outward) : outward) * side;
                     double ang = RV(o, Math.Atan2(tan.Y, tan.X));
                     var box = Obb.Of(p + n * (o.OffsetM + extra * hh2 + hh2), ang, w, hh2);
-                    if (!cx.Free(box)) continue;
+                    if (!cx.Free(box) || (o.Outside && !cx.OutsideAll(box))) continue;
                     blockSide[key] = side;
                     cx.Placed.Add(box);
                     plan.Texts.Add(new AnnoText { Owner = rep.Lot.Id, Key = key, Kind = AnnoTextKind.Distance, At = box.C, Text = dist + "\n" + az,
@@ -715,8 +729,19 @@ public static class AnnotationPlanner
         var lines = o.EdgeAngle ? new[] { dist, $"AZ= {fmt.Angle(s.AzimuthTrue)}" } : new[] { dist };
         double hw = lines.Max(l => TextWidth(l, o.TextM)) / 2 + o.PadM;
         double hh = lines.Length * o.TextM * o.LineFactor / 2 + o.PadM;
-        var (bestFree, bestAny) = LeaderSpot(cx, new[] { s }, rep, hw, hh, o);
+        // Distância e azimute nunca sobre a área hachurada: o bloco vai para um espaço vazio FORA dos lotes.
+        var (bestFree, bestAny) = LeaderSpot(cx, new[] { s }, rep, hw, hh, o, insideCost: o.Outside ? 50 : 1.2, requireOutside: o.Outside);
         if (bestFree is null && onlyIfFree) return false;
+        if (bestFree is null && o.Outside)
+        {
+            // Nenhum espaço vazio fora dos lotes ao alcance: um espaço vazio dentro (avisado) antes de encostar em outro texto.
+            var (inFree, _) = LeaderSpot(cx, new[] { s }, rep, hw, hh, o);
+            if (inFree is not null)
+            {
+                bestFree = inFree;
+                plan.Crowded.Add($"{rep.Lot.DisplayName}: divisa {s.From.Name}–{s.To.Name} ({dist}) – cota sobre a área hachurada");
+            }
+        }
         var (bx, la, lb) = bestFree ?? bestAny;
         if (bestFree is null)
         {
@@ -740,14 +765,16 @@ public static class AnnotationPlanner
     /// </summary>
     /// <param name="insideCost">Custo de o bloco ficar dentro de um lote (nome de confrontante: alto – o nome é do vizinho).</param>
     private static ((Obb Box, Vec2 A, Vec2 B)? Free, (Obb Box, Vec2 A, Vec2 B) Any) LeaderSpot(Ctx cx, IReadOnlyList<SegmentReport> run, LotReport rep,
-        double hw, double hh, AnnotationPlanOptions o, double insideCost = 1.2)
+        double hw, double hh, AnnotationPlanOptions o, double insideCost = 1.2, bool requireOutside = false)
     {
         var u = Vec2.FromAngle(o.ViewAngle); var v = u.PerpLeft;
         double startOff = Math.Min(o.OffsetM * 0.5, o.TextM * 0.4);
         (Obb Box, Vec2 A, Vec2 B)? bestFree = null, bestAny = null;
         double costFree = double.MaxValue, costAny = double.MaxValue;
         double total = run.Sum(x => x.Curve.Length);
-        foreach (double reach in new[] { 1.2, 2.0, 3.0, 4.2, 5.8, 8.0, 11.0, 15.0 })
+        // Fora da hachura obrigatório (divisa entre dois lotes da prancha): a chamada pode ir mais longe até sair dos lotes.
+        var reaches = requireOutside ? new[] { 1.2, 2.0, 3.0, 4.2, 5.8, 8.0, 11.0, 15.0, 20.0, 26.0, 34.0 } : new[] { 1.2, 2.0, 3.0, 4.2, 5.8, 8.0, 11.0, 15.0 };
+        foreach (double reach in reaches)
         {
             // A chamada sai do meio do trecho ou de outro ponto dele (trecho longo com o meio ocupado).
             foreach (double at in new[] { 0.5, 0.35, 0.65, 0.2, 0.8 })
@@ -762,14 +789,15 @@ public static class AnnotationPlanner
                     var a = anchor + dir * startOff;
                     var b = c - dir * support;
                     double dev = 1 - dir.Dot(outward);
-                    double cost = reach * 0.25 + dev * 0.6 + (cx.InsideAny(c) ? insideCost : 0) + Math.Abs(at - 0.5) * 0.8;
+                    bool outside = cx.OutsideAll(box);
+                    double cost = reach * 0.25 + dev * 0.6 + (outside ? 0 : insideCost) + Math.Abs(at - 0.5) * 0.8;
                     int crossLines = 0;
                     foreach (var (p, q) in cx.Segs)
                         if (SegsCross(a, b, p, q)) crossLines++;
                     cost += crossLines * 0.35;
                     bool leaderHitsText = cx.Placed.Any(pb => pb.Intersects(a, b));
                     bool leaderHitsLeader = cx.Leaders.Any(l => SegsCross(a, b, l.A, l.B));
-                    bool free = !leaderHitsText && !leaderHitsLeader && cx.Free(box);
+                    bool free = !leaderHitsText && !leaderHitsLeader && cx.Free(box) && (outside || !requireOutside);
                     if (free && cost < costFree) { costFree = cost; bestFree = (box, a, b); }
                     double any = cost + cx.Cost(box) + (leaderHitsText ? 8 : 0) + (leaderHitsLeader ? 5 : 0);
                     if (any < costAny) { costAny = any; bestAny = (box, a, b); }

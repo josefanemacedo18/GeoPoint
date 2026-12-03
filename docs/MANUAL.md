@@ -23,6 +23,16 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.14.1 – distância e azimute nunca sobre a área hachurada
+
+- Com **Textos das divisas do lado de fora do lote** ligado (padrão), a distância e o azimute nunca ficam dentro do desenho
+  (onde está hachurado). Junto da linha, o texto só vai para o lado de fora; se não couber, vai para um espaço vazio **fora
+  dos lotes**, com linha de chamada. A chamada pode atravessar o lote, mas o texto fica fora.
+- Isso vale também para as divisas entre dois lotes da mesma prancha (ex.: o recuo do desdobro): a cota sai para fora com
+  uma chamada mais longa.
+- Se não houver nenhum espaço vazio fora dos lotes, a cota fica num espaço vazio dentro e a prancha avisa
+  ("cota sobre a área hachurada") para você conferir.
+
 ## Novidades da versão 1.14 – toda divisa com distância e azimute, quadros opacos e carimbo limpo
 
 - **Toda divisa com distância e azimute**, por menor que seja, em desdobro, desmembramento, unificação, remembramento e

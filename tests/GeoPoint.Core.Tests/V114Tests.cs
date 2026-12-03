@@ -87,6 +87,28 @@ public class V114Tests
     }
 
     [Fact]
+    public void DistanceAndAzimuth_NeverOnTheHatchedArea()
+    {
+        // Nem a cota junto da linha nem a cota com chamada ficam sobre a área hachurada (dentro dos lotes da prancha) –
+        // inclusive as divisas entre os dois lotes do desdobro.
+        var (p, a, b) = Desdobro();
+        var ctx = TestProjects.Context(p);
+        foreach (var lots in new[] { new[] { a }, new[] { b }, new[] { a, b } })
+        {
+            var comp = Sheet(ctx, lots);
+            var regions = lots.Select(l => ctx.Report(l).Region).ToList();
+            foreach (var t in comp.Plan.Texts.Where(t => t.Kind == AnnoTextKind.Distance))
+            {
+                var box = Obb.Of(t.At, t.Rotation, t.HalfW, t.HalfH);
+                var pts = new[] { box.C, box.C + box.U * box.Hw + box.V * box.Hh, box.C - box.U * box.Hw + box.V * box.Hh,
+                    box.C - box.U * box.Hw - box.V * box.Hh, box.C + box.U * box.Hw - box.V * box.Hh };
+                Assert.False(pts.Any(q => regions.Any(r => r.Contains(q))), $"\"{t.Text}\" está sobre a área hachurada");
+            }
+            Assert.DoesNotContain(comp.Plan.Crowded, c => c.Contains("hachurada"));
+        }
+    }
+
+    [Fact]
     public void CompactMode_KeepsTheOldBehaviour()
     {
         var (p, a, _) = Desdobro();
