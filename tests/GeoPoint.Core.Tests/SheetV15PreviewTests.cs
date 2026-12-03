@@ -263,8 +263,8 @@ public class SheetV15PreviewTests
         // A chamada fica no vértice da coordenada de referência (o ponto digitado; aqui, a origem do desenho).
         string refName = RefVertex.Pick(ctx.Report(lot), ctx)!.Name;
         Assert.Contains(comp.Map, x => x is PText t && t.Text == refName && t.Bold);
-        Assert.Contains(comp.Sheet, x => x is PText t && t.Text.StartsWith("N "));
-        // Padrão das pranchas: geográficas SIRGAS 2000 (grade em graus, minutos e segundos).
+        Assert.DoesNotContain(comp.Sheet, x => x is PText t && t.Text.StartsWith("N "));   // sem grade nas bordas (1.16.1)
+        // Padrão das pranchas: geográficas SIRGAS 2000 (graus, minutos e segundos).
         var geo = SheetPreview.Compose(ctx, new[] { lot }, spec, SheetTemplate.Default());
         Assert.DoesNotContain(geo.Sheet, x => x is PText t && t.Text.StartsWith("N 9"));
         Assert.Contains(geo.Sheet, x => x is PText t && t.Text.Contains('°') && t.Text.Contains('S'));
@@ -311,8 +311,9 @@ public class SheetV15PreviewTests
         // Desenho e tabela não se sobrepõem.
         var tr = input.TableRect!.Value;
         foreach (var v in reps[0].Vertices) Assert.False(tr.Contains(toPaper(v.Internal)));
-        Assert.Contains(prims, x => x is PLine { Style: PLineStyle.Grade });
-        Assert.Contains(prims, x => x is PText t && t.Text.StartsWith("E "));
+        // Sem grade de coordenadas (1.16.1): nem linhas de fundo nem valores nas bordas.
+        Assert.DoesNotContain(prims, x => x is PLine { Style: PLineStyle.Grade });
+        Assert.DoesNotContain(prims, x => x is PText t && t.Text.StartsWith("E "));
         Assert.Contains(prims, x => x is PText t && t.Text.Contains("ESCALA: 1:"));
         Assert.Contains(input.Content.Identificacao, f => f.Label == "CPF/CNPJ" && f.Value == "027.108.961-09");
         var outPath = Environment.GetEnvironmentVariable("GEOPOINT_OUT");

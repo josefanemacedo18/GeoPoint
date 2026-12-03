@@ -23,6 +23,16 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.16.1 – pranchas sem grade de coordenadas
+
+- **Sem grade nas pranchas**: saíram as **linhas de fundo** da grade de coordenadas e os **valores nas bordas** do mapa
+  (`6°27'00"S`, `E 235140`, `N 9299300`). Eles poluíam a folha e o desenho. As coordenadas continuam na **tabela de coordenadas**,
+  na **chamada da coordenada de referência** e no memorial.
+- **Mais espaço para o desenho**: a faixa entre a moldura e o mapa, que era reservada aos valores da grade, foi incorporada ao mapa.
+- **Modelos de prancha**: a opção de grade (liga/desliga, espaçamento, cor, faixa dos valores e o tamanho do texto da grade) saiu da
+  janela *Modelos…*. Modelos já gravados com a grade ligada passam a sair sem ela automaticamente; não é preciso editá-los.
+- **Pranchas já criadas** no Revit continuam como estão: gere-as de novo na janela de Pranchas para que saiam sem a grade.
+
 ## Novidades da versão 1.16 – precisão de coordenadas, distâncias e azimutes
 
 **O problema:** as mesmas coordenadas dão distâncias e azimutes diferentes conforme o plano em que são calculados.
@@ -916,17 +926,16 @@ As edificações aparecem no **memorial** (seção *ÁREA EDIFICADA* com as dist
 **Pranchas** – cada prancha usa uma **cópia** da planta (o desenho original não é alterado):
 - **Gerar** (no topo das opções): *Vistas e pranchas* (padrão) ou **Só as vistas de cada situação (sem pranchas)**. Só as vistas cria as
   cópias da planta de cada situação marcada (atual, proposta, cada lote), recortadas e na escala, com anotações, hachuras, vias e
-  edificações – sem carimbo, grade de coordenadas, tabela, norte e imagem de satélite, que são da folha. As pranchas existentes não são
+  edificações – sem carimbo, tabela, norte e imagem de satélite, que são da folha. As pranchas existentes não são
   alteradas. As vistas ficam no Navegador de Projeto (*Plantas*, nome `GP - <situação> - <lotes>`); a escolha fica guardada para a
   próxima vez. No Desmembramento e no Remembramento, a opção *Gerar as vistas das situações* abre esta janela, onde você escolhe;
 - *Situação atual* e *Situação proposta*, juntas e/ou **cada lote individualmente**; sem operação: planta de situação dos lotes marcados;
 - **modelo de prancha** escolhido na janela (botão *Modelos…* abre a biblioteca, ver abaixo);
 - **mapa**: a vista é recortada exatamente na área do mapa do modelo, na **escala que melhor cabe** (a menor da lista do modelo em que o
-  desenho cabe com folga para os textos) ou numa escala fixa; **grade de coordenadas** (linhas de fundo atrás do desenho) com os valores
-  nas quatro bordas (`6°27'00"S` ou `E 235140`, `N 9299300`); **norte** no canto. A grade passa por fora da tabela, do norte
-  e dos textos;
+  desenho cabe com folga para os textos) ou numa escala fixa; **norte** no canto. Desde a 1.16.1 não há grade de coordenadas
+  (linhas de fundo nem valores nas bordas);
 - **coordenadas** no formato do Google Earth escolhido na janela (o mesmo das Configurações e do memorial): graus decimais,
-  **graus/minutos/segundos** (padrão), graus/minutos decimais, UTM ou MGRS, em SIRGAS 2000. Valem para a grade, a tabela, as chamadas
+  **graus/minutos/segundos** (padrão), graus/minutos decimais, UTM ou MGRS, em SIRGAS 2000. Valem para a tabela, as chamadas
   e o carimbo, com o **mesmo texto** do memorial;
 - **tabela de coordenadas** (prancha de um lote: vértice, azimute, distância e as duas coordenadas, com o sistema geodésico e o EPSG) ou
   **quadro de áreas** (prancha com vários lotes) **dentro do mapa, num canto livre** – o desenho se desloca para não encostar nela;
@@ -958,9 +967,9 @@ As pranchas ficam **editáveis** no Revit.
 **Modelos de prancha** (botão *Modelos…* na janela de Pranchas) – biblioteca em `%AppData%\GeoPoint\modelos-prancha`:
 - **novo** (retrato ou paisagem), **duplicar**, **excluir**, **importar/exportar** (`.json`, para levar a outro computador ou escritório);
 - papel **A4, A3, A2 ou A1**, orientação, margens (padrão ABNT 25/7 mm), espaço entre blocos;
-- **mapa**: grade (liga/desliga, espaçamento, cor), faixa dos valores, canto e tamanho do norte, tabela dentro do mapa e o canto dela,
+- **mapa**: canto e tamanho do norte, tabela dentro do mapa e o canto dela,
   folga do desenho e **lista de escalas** permitidas;
-- **estilos de texto** por tipo (título, cabeçalhos, rótulos, valores, tabelas, grade e textos do desenho), em mm no papel. O tamanho
+- **estilos de texto** por tipo (título, cabeçalhos, rótulos, valores, tabelas e textos do desenho), em mm no papel. O tamanho
   *Desenho* vale para os textos do mapa das pranchas; com 0 vale o das Configurações de anotação (o mesmo das vistas);
 - **escritório**: **logomarca** e nome (opcional). O espaço da logomarca (bloco *Escritório (logomarca)*) fica entre a imagem de localização e o título e
   vem ligado no padrão. A imagem é **guardada dentro do modelo** (vai junto ao exportar); *Remover* tira a imagem. Sem imagem o espaço

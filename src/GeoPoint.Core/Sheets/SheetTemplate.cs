@@ -56,7 +56,7 @@ public sealed class SheetTemplateVersion
 }
 
 /// <summary>
-/// Modelo de prancha: papel, margens, blocos do carimbo, grade de coordenadas, norte, tabelas e estilos de texto.
+/// Modelo de prancha: papel, margens, blocos do carimbo, norte, tabelas e estilos de texto.
 /// Fica numa biblioteca (pasta "modelos-prancha") para ter vários modelos (ex.: um por escritório).
 /// </summary>
 public sealed class SheetTemplate
@@ -81,8 +81,11 @@ public sealed class SheetTemplate
     public List<SheetBlock> Blocks { get; set; } = new();
     public SheetTextStyles Styles { get; set; } = new();
 
-    /// <summary>Linhas de grade (coordenadas) atrás do desenho, com os valores na borda do mapa.</summary>
-    public bool Grid { get; set; } = true;
+    /// <summary>
+    /// Linhas de grade (coordenadas) atrás do desenho, com os valores na borda do mapa. Desde a 1.16.1 a prancha não desenha a
+    /// grade (poluía a folha); o campo fica só para ler modelos antigos e é sempre desligado ao carregar.
+    /// </summary>
+    public bool Grid { get; set; } = false;
     /// <summary>Espaçamento desejado entre as linhas da grade no papel (mm); o valor real é "redondo".</summary>
     public double GridSpacingMm { get; set; } = 40;
     public byte[] GridColor { get; set; } = { 175, 175, 175 };
@@ -205,7 +208,7 @@ public sealed class SheetTemplate
     public PaperRect MapRect()
     {
         var f = Frame();
-        double band = Grid ? MapLabelBand : Gap + 1;
+        double band = Gap + 1;   // sem a faixa dos valores da grade: o mapa ganha esse espaço
         double x0 = f.X0, y0 = f.Y0, x1 = f.X1, y1 = f.Y1;
         if (BlocksBounds() is PaperRect bb)
         {
@@ -223,7 +226,7 @@ public sealed class SheetTemplate
         var t = new SheetTemplate
         {
             Name = o == SheetOrientation.Paisagem ? "GeoPoint – Paisagem" : "GeoPoint – Padrão",
-            Description = "Modelo baseado na folha \"SITUAÇÃO ATUAL – FOLHA 02\": mapa com grade de coordenadas, norte, tabela de coordenadas, " +
+            Description = "Modelo baseado na folha \"SITUAÇÃO ATUAL – FOLHA 02\": mapa, norte, tabela de coordenadas, " +
                           "identificação e propriedade, registro e localização, quadro de áreas, assinaturas, convenções, orientação e croqui.",
             Paper = paper, Orientation = o,
         };
@@ -321,7 +324,7 @@ public sealed class SheetTemplate
             }
         var m = MapRect();
         if (m.Width < 40 || m.Height < 40) res.Add("Sobra pouco espaço para o mapa (menos de 4 cm).");
-        foreach (var (name, v) in new[] { ("título", Styles.TituloMm), ("subtítulo", Styles.SubtituloMm), ("cabeçalho", Styles.CabecalhoMm), ("rótulo", Styles.RotuloMm), ("valor", Styles.ValorMm), ("tabela", Styles.TabelaMm), ("grade", Styles.GradeMm) })
+        foreach (var (name, v) in new[] { ("título", Styles.TituloMm), ("subtítulo", Styles.SubtituloMm), ("cabeçalho", Styles.CabecalhoMm), ("rótulo", Styles.RotuloMm), ("valor", Styles.ValorMm), ("tabela", Styles.TabelaMm) })
             if (v < 1.2) res.Add($"Texto de {name} com {v:0.0} mm: abaixo de 1,2 mm fica ilegível na impressão.");
         return res;
     }
@@ -466,6 +469,7 @@ public static class SheetTemplateLibrary
         foreach (var b in t.Blocks.Where(b => b.Kind == SheetBlockKind.Croqui && b.Title.Trim().Equals("CROQUI DE LOCALIZAÇÃO", StringComparison.OrdinalIgnoreCase)))
             b.Title = "";
         if (t.GridSpacingMm < 10) t.GridSpacingMm = 40;
+        t.Grid = false;   // a grade de coordenadas saiu das pranchas (1.16.1), inclusive nos modelos já gravados
         if (t.Gap < 0) t.Gap = 0;
         return t;
     }

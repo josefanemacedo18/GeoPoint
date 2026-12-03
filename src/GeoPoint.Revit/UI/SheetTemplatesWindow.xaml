@@ -14,7 +14,7 @@
     <DockPanel Margin="14">
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" Text="Biblioteca de modelos de prancha"/>
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" x:Name="FolderHint"
-                   Text="Cada modelo define o papel, os blocos do carimbo, a grade de coordenadas, o norte, a tabela e os tamanhos de texto. Guarde quantos quiser (ex.: um por escritório). Cada gravação guarda a versão anterior no histórico."/>
+                   Text="Cada modelo define o papel, os blocos do carimbo, o norte, a tabela e os tamanhos de texto. Guarde quantos quiser (ex.: um por escritório). Cada gravação guarda a versão anterior no histórico."/>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="Usar este modelo" Click="Use_Click" ToolTip="Fecha e seleciona este modelo nas pranchas."/>
@@ -85,13 +85,6 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                            <CheckBox Grid.ColumnSpan="2" x:Name="TGrid" Content="Linhas de grade (coordenadas) atrás do desenho" Margin="4,6"/>
-                            <Label Grid.Column="2" Content="Espaçamento (mm):"/>
-                            <TextBox Grid.Column="3" x:Name="TGridMm" Width="60" HorizontalAlignment="Left"/>
-                            <Label Grid.Row="1" Content="Cor da grade (R,G,B):"/>
-                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="TGridColor" Width="110" HorizontalAlignment="Left"/>
-                            <Label Grid.Row="1" Grid.Column="2" Content="Faixa dos valores (mm):"/>
-                            <TextBox Grid.Row="1" Grid.Column="3" x:Name="TBand" Width="60" HorizontalAlignment="Left"/>
                             <Label Grid.Row="2" Content="Norte:"/>
                             <ComboBox Grid.Row="2" Grid.Column="1" x:Name="TNorth"/>
                             <Label Grid.Row="2" Grid.Column="2" Content="Tamanho do norte (mm):"/>
@@ -121,8 +114,6 @@
                             <TextBox Grid.Row="1" Grid.Column="3" x:Name="SVal" Width="55" HorizontalAlignment="Left"/>
                             <Label Grid.Row="1" Grid.Column="4" Content="Tabelas:"/>
                             <TextBox Grid.Row="1" Grid.Column="5" x:Name="STab" Width="55" HorizontalAlignment="Left"/>
-                            <Label Grid.Row="2" Content="Grade:"/>
-                            <TextBox Grid.Row="2" Grid.Column="1" x:Name="SGrade" Width="55" HorizontalAlignment="Left"/>
                             <Label Grid.Row="2" Grid.Column="2" Content="Desenho:"/>
                             <TextBox Grid.Row="2" Grid.Column="3" x:Name="SDes" Width="55" HorizontalAlignment="Left" ToolTip="Distâncias, confrontantes, rótulos e chamadas no mapa das pranchas. 0 = o tamanho das Configurações de anotação (o mesmo das vistas)."/>
                             <Label Grid.Row="2" Grid.Column="4" Content="Subtítulo:"/>

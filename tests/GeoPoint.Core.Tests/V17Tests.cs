@@ -280,25 +280,25 @@ public class V17Tests
     }
 
     [Fact]
-    public void Grid_DoesNotCrossTheDrawing()
+    public void Sheet_HasNoCoordinateGrid()
     {
-        // Triângulo como o da prancha do usuário: nenhuma linha da grade passa dentro do lote nem encosta nas divisas.
+        // 1.16.1: a prancha não tem mais a grade de coordenadas (linhas de fundo e valores nas bordas), nem num modelo antigo
+        // gravado com a grade ligada.
         var lot = TestProjects.Poly("01", new Vec2(19.021, 1.366), new Vec2(-0.979, 1.366), new Vec2(5.496, 22.392));
-        var p = TestProjects.Project(lot);
-        var ctx = TestProjects.Context(p);
+        var ctx = TestProjects.Context(TestProjects.Project(lot));
         var spec = new SheetSpec { Kind = SheetKind.Atual, Title = "PLANTA DE SITUAÇÃO", LotIds = { lot.Id }, CoordTable = true };
-        var comp = SheetPreview.Compose(ctx, new[] { lot }, spec, SheetTemplate.Default(), crs: GeoPoint.Core.Geodesy.CrsDef.Utm());
-        var shapes = comp.Input.GridShapes;
-        Assert.NotEmpty(shapes);
-        var grid = comp.Sheet.OfType<PLine>().Where(l => l.Style == PLineStyle.Grade).ToList();
-        Assert.NotEmpty(grid);
-        var area = shapes[0];   // a área do lote (no papel)
-        foreach (var g in grid)
-            for (int k = 1; k < 20; k++)
-            {
-                var q = g.A + (g.B - g.A) * (k / 20.0);
-                Assert.False(GeoPoint.Core.Geometry.PolygonUtil.PointInPolygon(area, q), "grade dentro do lote");
-            }
+        var old = SheetTemplate.Default(); old.Grid = true;
+        var json = System.Text.Json.JsonSerializer.Serialize(old);
+        var tpl = SheetTemplateLibrary.Normalize(System.Text.Json.JsonSerializer.Deserialize<SheetTemplate>(json)!);
+        Assert.False(tpl.Grid);
+        var comp = SheetPreview.Compose(ctx, new[] { lot }, spec, tpl, crs: GeoPoint.Core.Geodesy.CrsDef.Utm());
+        Assert.DoesNotContain(comp.Sheet, x => x is PLine { Style: PLineStyle.Grade });
+        var map = tpl.MapRect();
+        // Nada de valores de coordenada na borda do mapa (E/N ou lat/long).
+        Assert.DoesNotContain(comp.Sheet.OfType<PText>(), t => !map.Inset(1).Contains(t.At) && map.Inset(-8).Contains(t.At)
+            && (t.Text.StartsWith("E ") || t.Text.StartsWith("N ") || t.Text.Contains('°')));
+        // O mapa ganhou a faixa que era dos valores.
+        Assert.True(map.Width > SheetTemplate.Default().Frame().Width - 2 * (tpl.Gap + 1) - 0.01);
     }
 
     [Fact]

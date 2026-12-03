@@ -71,15 +71,13 @@ public partial class SheetTemplatesWindow : Window
         TPaper.SelectedIndex = Math.Max(0, new[] { "A4", "A3", "A2", "A1" }.ToList().IndexOf(_cur.Paper.ToUpperInvariant()));
         TOrient.SelectedIndex = _cur.Orientation == SheetOrientation.Paisagem ? 1 : 0;
         TMarginL.Text = N(_cur.MarginLeft); TMargin.Text = N(_cur.Margin); TGap.Text = N(_cur.Gap);
-        TGrid.IsChecked = _cur.Grid; TGridMm.Text = N(_cur.GridSpacingMm); TBand.Text = N(_cur.MapLabelBand);
-        TGridColor.Text = string.Join(",", _cur.GridColor);
         TNorth.SelectedIndex = (int)_cur.NorthCorner; TNorthMm.Text = N(_cur.NorthSizeMm);
         TTables.IsChecked = _cur.TablesInsideMap; TTableCorner.SelectedIndex = (int)_cur.TableCorner;
         TDrawMargin.Text = N(_cur.DrawingMarginMm);
         TScales.Text = string.Join(", ", _cur.Scales);
         var st = _cur.Styles;
         SFont.Text = st.Font; STitulo.Text = N(st.TituloMm); SCab.Text = N(st.CabecalhoMm); SRot.Text = N(st.RotuloMm);
-        SVal.Text = N(st.ValorMm); STab.Text = N(st.TabelaMm); SGrade.Text = N(st.GradeMm); SDes.Text = N(st.DesenhoMm); SSub.Text = N(st.SubtituloMm);
+        SVal.Text = N(st.ValorMm); STab.Text = N(st.TabelaMm); SDes.Text = N(st.DesenhoMm); SSub.Text = N(st.SubtituloMm);
         TOffice.Text = _cur.OfficeName; ShowLogo();
         Blocks.ItemsSource = _cur.Blocks.Select(b => new BlockRow(b)).ToList();
         History.ItemsSource = _cur.History.OrderByDescending(h => h.Version).ToList();
@@ -107,11 +105,6 @@ public partial class SheetTemplatesWindow : Window
             t.MarginLeft = Num(TMarginL, "Margem esquerda", 0, 60);
             t.Margin = Num(TMargin, "Margens", 0, 40);
             t.Gap = Num(TGap, "Espaço entre blocos", 0, 10);
-            t.Grid = TGrid.IsChecked == true;
-            t.GridSpacingMm = Num(TGridMm, "Espaçamento da grade", 10, 200);
-            t.MapLabelBand = Num(TBand, "Faixa dos valores", 2, 20);
-            var rgb = TGridColor.Text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(x => byte.TryParse(x, out var b) ? b : (byte)175).ToArray();
-            t.GridColor = rgb.Length == 3 ? rgb : new byte[] { 175, 175, 175 };
             t.NorthCorner = (MapCorner)Math.Max(0, TNorth.SelectedIndex);
             t.NorthSizeMm = Num(TNorthMm, "Tamanho do norte", 6, 40);
             t.TablesInsideMap = TTables.IsChecked == true;
@@ -122,7 +115,7 @@ public partial class SheetTemplatesWindow : Window
             var st = t.Styles;
             st.Font = string.IsNullOrWhiteSpace(SFont.Text) ? "Arial" : SFont.Text.Trim();
             st.TituloMm = Num(STitulo, "Título", 1, 12); st.CabecalhoMm = Num(SCab, "Cabeçalho", 1, 8); st.RotuloMm = Num(SRot, "Rótulos", 1, 8);
-            st.ValorMm = Num(SVal, "Valores", 1, 8); st.TabelaMm = Num(STab, "Tabelas", 1, 8); st.GradeMm = Num(SGrade, "Grade", 1, 8);
+            st.ValorMm = Num(SVal, "Valores", 1, 8); st.TabelaMm = Num(STab, "Tabelas", 1, 8);
             st.DesenhoMm = Num(SDes, "Desenho", 0, 8);
             st.SubtituloMm = Num(SSub, "Subtítulo", 1, 8);
             t.OfficeName = TOffice.Text.Trim();

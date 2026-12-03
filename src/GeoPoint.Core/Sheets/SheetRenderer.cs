@@ -100,37 +100,8 @@ public static class SheetRenderer
             Rect(res, t.Frame(), PLineStyle.Moldura);
         }
 
-        // ---- Grade de coordenadas (atrás do desenho), recortada pela tabela e pelo norte.
-        if (t.Grid && i.CrsAt is not null)
-        {
-            // A grade não corta a tabela, o norte nem os textos do desenho (folga de 1 mm na tabela, para pequenas diferenças
-            // entre a posição da vista e a da folha).
-            var holes = new List<PaperRect> { north.Inset(-1) };
-            if (i.TableRect is PaperRect tr) holes.Add(tr.Inset(-1));
-            holes.AddRange(i.GridHoles);
-            foreach (var g in MapGrid.Build(map, i.CrsAt, i.Geographic, t.GridSpacingMm, i.WestAsO))
-            {
-                foreach (var (a0, b0) in Clip(g.P0, g.P1, holes))
-                    foreach (var (a, b) in ClipShapes(a0, b0, i.GridShapes)) res.Add(new PLine(a, b, PLineStyle.Grade));
-                foreach (var lb in g.Labels)
-                {
-                    // Valores perto dos cantos se atropelam: ficam de fora.
-                    bool nearCorner = lb.Side is MapSide.Inferior or MapSide.Superior
-                        ? lb.At.X < map.X0 + 8 || lb.At.X > map.X1 - 8
-                        : lb.At.Y < map.Y0 + 10 || lb.At.Y > map.Y1 - 10;
-                    if (nearCorner) continue;
-                    double gap = 0.8;
-                    res.Add(lb.Side switch
-                    {
-                        MapSide.Inferior => new PText(lb.At - new Vec2(0, gap), lb.Text, st.GradeMm, H: PTextH.Center, V: PTextV.Top),
-                        MapSide.Superior => new PText(lb.At + new Vec2(0, gap), lb.Text, st.GradeMm, H: PTextH.Center, V: PTextV.Bottom),
-                        // Laterais: texto girado 90° (lido de baixo para cima), como no modelo.
-                        MapSide.Esquerda => new PText(lb.At - new Vec2(gap, 0), lb.Text, st.GradeMm, H: PTextH.Center, V: PTextV.Bottom, Rotation: Math.PI / 2),
-                        _ => new PText(lb.At + new Vec2(gap, 0), lb.Text, st.GradeMm, H: PTextH.Center, V: PTextV.Top, Rotation: Math.PI / 2),
-                    });
-                }
-            }
-        }
+        // Sem grade de coordenadas (linhas de fundo e valores nas bordas): desde a 1.16.1 a prancha não as desenha – só poluíam
+        // a folha e o desenho. As coordenadas ficam na tabela e nos vértices.
         if (i.FrameAndBlocks) Rect(res, map, PLineStyle.Bloco);
 
         // ---- Norte (fundo branco opaco: no Revit vira máscara e nada do desenho passa por trás).
