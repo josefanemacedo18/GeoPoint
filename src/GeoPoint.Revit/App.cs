@@ -42,8 +42,8 @@ public sealed class App : IExternalApplication
             Add(geo, "Desenhar\nPerímetro", typeof(Commands.CmdCaminhamento), "Desenha o contorno de um lote por azimutes/rumos e distâncias ou pelas coordenadas dos vértices (UTM, latitude/longitude ou locais) – digitados, colados ou lidos de certidões e memoriais em PDF, foto ou imagem (OCR no próprio computador). Mostra o que foi lido no documento, o diagnóstico da leitura e a conferência (fechamento, área, quadro de confrontações); os confrontantes vão para o lote no Reconhecer Lotes.", IconKind.Traverse);
 
             var ops = app.CreateRibbonPanel(TabName, "Operações");
-            Add(ops, "Desmem-\nbramento", typeof(Commands.CmdDesmembramento), "Divide um lote: automático (partes iguais, áreas ou testadas definidas), pelas linhas que você desenhou ou por lotes já reconhecidos. Com prévia, lote remanescente, proprietários e anexação a lotes vizinhos.", IconKind.Split);
-            Add(ops, "Remem-\nbramento", typeof(Commands.CmdRemembramento), "Une lotes contíguos em um único lote (remembramento/unificação), com prévia.", IconKind.Merge);
+            Add(ops, "Corte", typeof(Commands.CmdDesmembramento), "Corte: divide um lote (desmembramento ou desdobro): automático (partes iguais, áreas ou testadas definidas), pelas linhas que você desenhou ou por lotes já reconhecidos. Com prévia, lote remanescente, proprietários e anexação a lotes vizinhos.", IconKind.Split);
+            Add(ops, "União", typeof(Commands.CmdRemembramento), "União: une lotes contíguos em um único lote (remembramento ou unificação), com prévia.", IconKind.Merge);
             Add(ops, "Recuos", typeof(Commands.CmdAreaEdificavel), "Recuos (área edificável): calcula e desenha a área onde se pode construir, a partir do recuo de cada divisa. Para planejar uma construção nova.", IconKind.Setback);
             Add(ops, "Construção\nExistente", typeof(Commands.CmdAreaEdificada), "Construção existente (área edificada): edificações que já existem, desenhadas com linhas dentro do lote: área de projeção, pavimentos, área construída, taxa de ocupação e distância até cada divisa (no desenho, no memorial e nas pranchas).", IconKind.Building);
 
@@ -58,6 +58,7 @@ public sealed class App : IExternalApplication
             Add(docs, "Anuência de\nConfrontantes", typeof(Commands.CmdAnuencia), "Declaração de anuência (limite) para cada confrontante, com a descrição da divisa comum, em Word.", IconKind.Signature);
             Add(docs, "Pranchas", typeof(Commands.CmdPranchas), "Pranchas por situação (atual, proposta, cada lote e total) pelo modelo escolhido: mapa com grade de coordenadas, norte, tabela de coordenadas, coordenada de referência, imagem de satélite (da galeria do projeto) e carimbo.", IconKind.Sheet);
             Add(docs, "Galeria de\nImagens", typeof(Commands.CmdImagemLocalizacao), "Galeria de imagens de satélite do projeto: adicione arquivos ou cole o print do satélite, renomeie, remova e escolha a imagem geral. Com uma prancha do GeoPoint aberta, escolha a imagem dessa prancha, enquadre (arrastar e aproximar), desenhe o contorno do lote por cima e aplique só nela, em toda a fase ou como imagem geral.", IconKind.Globe);
+            Add(docs, "Exportar\nDWG", typeof(Commands.CmdExportarDwg), "Exporta as pranchas para o AutoCAD: todas num DWG só, organizadas lado a lado (o GeoPoint monta uma folha temporária e usa o exportador DWG do Revit), ou um DWG por prancha.", IconKind.Dwg);
             Add(docs, "Exportar\nPDF", typeof(Commands.CmdExportarPdf), "Exporta as pranchas em PDF pelo recurso do próprio Revit, em escala real e no papel de cada prancha (um arquivo só ou um por prancha).", IconKind.Pdf);
             Add(docs, "Google Earth\n/ QGIS", typeof(Commands.CmdExportarSig), "Exporta KMZ/KML (Google Earth) e GeoJSON (QGIS) para conferir sobre imagem de satélite.", IconKind.Globe);
             Add(docs, "Planilha\nExcel", typeof(Commands.CmdExportarExcel), "Exporta lotes, coordenadas e segmentos para Excel.", IconKind.Excel);
@@ -111,7 +112,7 @@ public sealed class App : IExternalApplication
     }
 }
 
-public enum IconKind { Recognize, Manager, Sync, Info, Reference, Traverse, Split, Merge, Setback, Annotate, Table, Memorial, Globe, Excel, Check, Settings, Help, Hatch, Street, Signature, Sheet, Phases, Import, Generate, Building, Pdf }
+public enum IconKind { Recognize, Manager, Sync, Info, Reference, Traverse, Split, Merge, Setback, Annotate, Table, Memorial, Globe, Excel, Check, Settings, Help, Hatch, Street, Signature, Sheet, Phases, Import, Generate, Building, Pdf, Dwg }
 
 /// <summary>Ícones vetoriais desenhados em código (sem arquivos externos).</summary>
 public static class Icons
@@ -232,6 +233,11 @@ public static class Icons
                 dc.DrawGeometry(Brushes.White, P(Gray, 1.5), Geometry.Parse("M 7,3 L 21,3 L 27,9 L 27,29 L 7,29 Z"));
                 dc.DrawRectangle(Freeze(new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28))), null, new Rect(3, 14, 18, 10));
                 dc.DrawText(new FormattedText("PDF", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 8, Brushes.White, 1.0), new Point(4.5, 14.5));
+                break;
+            case IconKind.Dwg:
+                dc.DrawGeometry(Brushes.White, P(Gray, 1.5), Geometry.Parse("M 7,3 L 21,3 L 27,9 L 27,29 L 7,29 Z"));
+                dc.DrawRectangle(Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x5F, 0xA8))), null, new Rect(2, 14, 21, 10));
+                dc.DrawText(new FormattedText("DWG", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 7.5, Brushes.White, 1.0), new Point(3, 14.8));
                 break;
             case IconKind.Building:
                 dc.DrawRectangle(Light, P(Blue, 1.6), new Rect(2, 4, 28, 25));

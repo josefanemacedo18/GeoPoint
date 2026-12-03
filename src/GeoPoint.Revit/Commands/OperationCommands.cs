@@ -46,6 +46,35 @@ internal static class OpHelpers
         }
     }
 
+    /// <summary>
+    /// Fim de uma operação registrada: grava os KMZ da situação anterior e da nova (Google Earth, para os prints das pranchas) e
+    /// pergunta o que abrir agora – Google Earth e/ou memorial.
+    /// </summary>
+    public static Result Finish(GpSession s, OperationRecord op, MemorialKind kind, string summary)
+    {
+        var earth = new List<string>();
+        try { earth = EarthExport.OperationSnapshot(s, op); }
+        catch (Exception ex) { Logger.Error("KMZ da operação", ex); }
+        var td = new TaskDialog("GeoPoint")
+        {
+            MainInstruction = ProcedureNames.Registered(op.Nome),
+            MainContent = summary + (earth.Count > 0
+                ? $"\n\nArquivos do Google Earth da situação anterior e da nova salvos em:\n{System.IO.Path.GetDirectoryName(earth[0])}"
+                : s.Project.Reference.IsSet ? "" : "\n\nSem ponto de referência: os arquivos do Google Earth não foram gerados (Definir Referência)."),
+            CommonButtons = TaskDialogCommonButtons.Close,
+        };
+        if (earth.Count > 0)
+        {
+            td.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Abrir no Google Earth e gerar o memorial", "Situação anterior e nova no Google Earth, para os prints das pranchas.");
+            td.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Só abrir no Google Earth");
+        }
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink3, $"Gerar o memorial descritivo {ProcedureNames.WithArticle(op.Nome)}");
+        var res = td.Show();
+        if (res is TaskDialogResult.CommandLink1 or TaskDialogResult.CommandLink2) EarthExport.OpenInEarth(earth);
+        if (res is TaskDialogResult.CommandLink1 or TaskDialogResult.CommandLink3) return CmdMemorial.Open(s, kind, op);
+        return Result.Succeeded;
+    }
+
     public static void InheritOwner(LotRecord target, LotRecord from)
     {
         if (string.IsNullOrWhiteSpace(target.Proprietario)) target.CopyOwnersFrom(from);
@@ -58,7 +87,7 @@ internal static class OpHelpers
 [Transaction(TransactionMode.Manual)]
 public sealed class CmdDesmembramento : CommandBase
 {
-    protected override string Title => "Desmembramento";
+    protected override string Title => "Corte";
     protected override string? BackupReason => "desmembramento";
 
     protected override Result Run(GpSession s)
@@ -108,9 +137,8 @@ public sealed class CmdDesmembramento : CommandBase
         var op = Register(s, state, w);
         if (op is null) return Result.Failed;
         if (state.Sheets) CmdPranchas.GenerateForOperation(s, op, ask: true);
-        if (Ui.Confirm(ProcedureNames.Registered(op.Nome), $"Deseja gerar o memorial descritivo {ProcedureNames.WithArticle(op.Nome)} agora?", "Gerar memorial", "Agora não"))
-            return CmdMemorial.Open(s, MemorialKind.Desmembramento, op);
-        return Result.Succeeded;
+        var kids = op.ChildIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!.DisplayName);
+        return OpHelpers.Finish(s, op, MemorialKind.Desmembramento, $"{string.Join(", ", kids)}.");
     }
 
     /// <summary>Cria os lotes resultantes, aplica remanescente, proprietários, confrontantes e anexações.</summary>
@@ -136,7 +164,7 @@ public sealed class CmdDesmembramento : CommandBase
                 created = target.Create(doc, cuts, null);
                 t.Commit();
             }
-            if (created.Count != cuts.Count) { tg.RollBack(); Ui.Error("Desmembramento", "Não foi possível desenhar todas as divisas."); return null; }
+            if (created.Count != cuts.Count) { tg.RollBack(); Ui.Error("Corte", "Não foi possível desenhar todas as divisas."); return null; }
             var tagged = cuts.Select((c, i) => ((Curve2)c, (string?)created[i].UniqueId)).ToList();
             var fresh = SubdivisionPlanner.FromCuts(parent, tagged, LotServices.NetworkOptions(s.Settings).Tolerance);
             // Mesma ordem da prévia: casa cada parte pela posição.
@@ -258,7 +286,7 @@ public sealed class CmdDesmembramento : CommandBase
 [Transaction(TransactionMode.Manual)]
 public sealed class CmdRemembramento : CommandBase
 {
-    protected override string Title => "Remembramento";
+    protected override string Title => "União";
     protected override string? BackupReason => "remembramento";
 
     protected override Result Run(GpSession s)
@@ -312,11 +340,9 @@ public sealed class CmdRemembramento : CommandBase
             t.Commit();
         }
         if (w.SheetsValue) CmdPranchas.GenerateForOperation(s, op, ask: true);
-        if (Ui.Confirm(ProcedureNames.Registered(proc),
-                $"{string.Join(", ", lots.Select(l => l.DisplayName))} → {result.DisplayName} ({Fmt.N(u.Area, 2)} m²).\n\n" +
-                "As linhas das divisas internas continuam no desenho (nas pranchas da proposta elas ficam ocultas).\n\nDeseja gerar o memorial descritivo " + ProcedureNames.WithArticle(proc) + " agora?", "Gerar memorial", "Agora não"))
-            return CmdMemorial.Open(s, MemorialKind.Remembramento, op);
-        return Result.Succeeded;
+        return OpHelpers.Finish(s, op, MemorialKind.Remembramento,
+            $"{string.Join(", ", lots.Select(l => l.DisplayName))} → {result.DisplayName} ({Fmt.N(u.Area, 2)} m²).\n" +
+            "As linhas das divisas internas continuam no desenho (nas pranchas da proposta elas ficam ocultas).");
     }
 }
 

@@ -23,6 +23,55 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.13 – Corte e União, Google Earth direto, pranchas organizadas e DWG
+
+**Nomes das ferramentas**
+- **Desmembramento** passou a se chamar **Corte**, e **Remembramento** passou a se chamar **União** (botões da aba Operações e janelas).
+- Nos documentos continuam os nomes do procedimento: desmembramento ou desdobro, remembramento ou unificação.
+
+**Google Earth sem informar a referência de novo**
+- O botão **Google Earth / QGIS** usa a referência salva no projeto e mostra qual é (vértice, coordenada e data).
+  **Abrir no Google Earth** envia direto: um arquivo por lote, na cor da hachura, salvo na pasta *"<projeto> - Google Earth"*.
+  **Exportar arquivos…** continua com KMZ, KML e GeoJSON.
+- A referência só precisa ser definida uma vez.
+
+**Google Earth atualizado depois de cada União e Corte**
+- Ao registrar a operação, o GeoPoint grava dois KMZ, **situação anterior** e **situação nova**, numa pasta própria da operação
+  (*"<projeto> - Google Earth/<procedimento> <data>"*). Use para os prints da imagem de satélite das pranchas.
+- No fim, você escolhe: abrir no Google Earth e gerar o memorial, só abrir no Google Earth, ou só o memorial.
+
+**Pranchas mais organizadas**
+- **Título e subtítulo:** "SITUAÇÃO ATUAL" ou "SITUAÇÃO PROPOSTA" e, embaixo, só o procedimento (UNIFICAÇÃO, DESDOBRO,
+  DESMEMBRAMENTO, REGULARIZAÇÃO…). Sem "Fase 2", que é organização interna do plugin, e sem a lista de nomes.
+  Título, subtítulo e data nunca se sobrepõem.
+- **Assinatura:** o quadro de assinaturas tem só o **responsável técnico**, que é quem assina a prancha.
+- **Espaço vazio:** sem logomarca e sem nome do escritório, o bloco não aparece e o espaço vai para a **imagem de satélite**,
+  que fica maior. Com logomarca ou nome do escritório, o bloco volta.
+- **Rótulo dos lotes:**
+  - na prancha de vários lotes com o quadro de áreas, o desenho fica com a identificação e a área;
+  - matrícula e perímetro vão para o **quadro de áreas** (que ganhou a coluna *Matrícula*);
+  - o proprietário não se repete em cada lote quando todos têm o mesmo dono, porque ele já está no carimbo;
+  - nas pranchas de um lote, tudo o que você marcar aparece.
+- **Trecho de milímetros** (ex.: 0,01 m por um vértice fora do snap) não ganha cota e aparece como pendência para corrigir o desenho.
+- **Tabela de coordenadas** (no mesmo lugar):
+  - título numa linha e o sistema (SIRGAS 2000 • UTM/geográficas • EPSG) numa linha menor;
+  - cabeçalho com fundo cinza e linhas só na horizontal;
+  - vértices alinhados à esquerda.
+- **Escalas:** cada prancha escolhe a sua, a de maior desenho que cabe com folga para os textos. Desenho maior deixa os textos com
+  espaço. A lista ficou só com escalas usuais: 1:100, 1:150, 1:200, 1:250, 1:300, 1:400, 1:500, 1:750, 1:1000…
+
+**Cor da hachura escolhida**
+- **Hachuras › Escolher a cor de cada lote**: paleta de cores que combinam entre si ou cor personalizada (#RRGGBB).
+- A cor fica guardada no lote e vale na hachura, nas pranchas (desenho e convenções) e no Google Earth.
+- O GeoPoint avisa quando dois lotes ficam com cores parecidas demais.
+
+**Exportar DWG** (painel de documentos)
+- **Todas as pranchas num DWG só, lado a lado**, na ordem da lista, ou **um DWG por prancha**.
+- O Revit sozinho não junta várias pranchas num DWG. Por isso o GeoPoint monta uma folha temporária com cópias das pranchas, exporta
+  pelo exportador DWG do Revit e desfaz tudo, sem mudar o projeto. Se a montagem falhar, gera um DWG por prancha e avisa.
+- Imagens (satélite, logomarca) vão como arquivos ao lado do DWG, porque o formato DWG não guarda imagens dentro dele.
+  Mantenha-os juntos.
+
 ## Ajustes da versão 1.12.2 – rótulo dos lotes nas pranchas
 
 - **Rótulo de cada lote no desenho** (janela de *Pranchas › Conteúdo*): marque o que entra.
@@ -682,7 +731,7 @@ lote quando o *Reconhecer Lotes* cria o lote desse contorno (as divisas que já 
 
 ### Painel Operações
 
-**Desmembramento**
+**Corte** (desmembramento ou desdobro)
 1. Escolha o **lote a desmembrar** e o modo:
    - **Automático** – frente, início/fim, critério (**partes iguais**, **mesma área**, **área de cada lote** `300; 250; 250`,
      **mesma testada**, **testada de cada lote** `12; 12; 6`, resto mínimo) e direção das divisas:
@@ -699,7 +748,7 @@ lote quando o *Reconhecer Lotes* cria o lote desse contorno (as divisas que já 
 4. Ao registrar: divisas desenhadas, lotes criados com confrontantes herdados, vizinhos atualizados, original arquivado, anotações
    e hachuras refeitas e, se marcado, as **pranchas** da situação atual e proposta.
 
-**Remembramento** – marque os lotes contíguos e veja a prévia do lote unificado. O lote unificado tem **só os vértices do novo
+**União** (remembramento ou unificação) – marque os lotes contíguos e veja a prévia do lote unificado. O lote unificado tem **só os vértices do novo
 contorno, em qualquer formato**: pontos dos lotes antigos sobre um mesmo alinhamento (divisas retas em sequência ou arcos do mesmo
 círculo) são retirados e os confrontantes desses trechos são juntados ("Fulano, Beltrano e Sicrano").
 
@@ -737,7 +786,7 @@ As edificações aparecem no **memorial** (seção *ÁREA EDIFICADA* com as dist
   que o Arial, por exemplo) e pode encostar em outro;
 - se a **escala da vista mudou** depois da anotação, o GeoPoint avisa e já marca os lotes para anotar de novo no tamanho certo.
 
-**Hachuras** – uma cor por lote (remanescente com hachura cruzada). Opção **Preencher parâmetros GP_*** (`GP_Lote`, `GP_Quadra`,
+**Hachuras** – uma cor por lote (remanescente com hachura cruzada). A cor pode ser escolhida (paleta ou personalizada) e fica guardada no lote. Opção **Preencher parâmetros GP_*** (`GP_Lote`, `GP_Quadra`,
 `GP_Uso`, `GP_Area`, `GP_Perimetro`, `GP_Testada`, `GP_AreaLiquida`, `GP_Matricula`, `GP_Proprietario`) nas hachuras, para usar
 **Tabelas (Schedules)**, etiquetas e filtros nativos do Revit.
 
@@ -821,6 +870,8 @@ As pranchas ficam **editáveis** no Revit.
   padrão para o papel escolhido; bloco *Observações* com texto livre;
 - **prévia ao vivo** com conteúdo de exemplo e avisos (blocos sobrepostos, textos pequenos demais);
 - **histórico de versões**: cada gravação guarda a versão anterior (com uma nota); *Restaurar versão* volta a ela (a logomarca é sempre a atual).
+
+**Exportar DWG** – todas as pranchas num DWG só (lado a lado) ou um DWG por prancha (ver Novidades da 1.13).
 
 **Exportar PDF** – exporta as pranchas pelo recurso do próprio Revit, em **escala real (100%)** e no papel de cada prancha (A4…A0,
 retrato ou paisagem, detectado pelo tamanho da folha); um arquivo só ou um por prancha.

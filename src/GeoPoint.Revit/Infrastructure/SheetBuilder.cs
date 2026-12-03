@@ -253,7 +253,7 @@ public sealed class SheetBuilder
             CrsAt = q => _ctx.Coords.ToCrs(ToModel(q), def) is { } c ? (geo ? (c.Lon, c.Lat) : (c.East, c.North)) : null,
             Geographic = geo, WestAsO = _s.Settings.Format.WestAsO,
             Table = fit.Table is null ? null : table, TableRect = fit.Table, North = northDir, FrameAndBlocks = !customTitleBlock,
-            Palette = Hatcher.Palette, Images = images, LogoAspect = logo is null ? 0 : tpl.LogoAspect(),
+            Palette = LotPalette.SheetPalette(_s.Project, spec.Colors), Images = images, LogoAspect = logo is null ? 0 : tpl.LogoAspect(),
             GridHoles = textHoles,
             GridShapes = DrawingShapes(view, buildings, ToPaper),
         };
@@ -322,7 +322,7 @@ public sealed class SheetBuilder
             obstacles.AddRange(SheetRenderer.OutsideMap(map).Select(obst));
             var fails = new List<string>();
             // Rótulo dos lotes: o escolhido na janela de Pranchas (ex.: só o proprietário, sem "Lote X – Quadra Y").
-            var ao = Annotator.Options.From(_s.Settings.Annotation).WithSheetLabel(_s.Settings.Sheets);
+            var ao = Annotator.Options.From(_s.Settings.Annotation).WithSheetLabel(_s.Settings.Sheets, _s.Project, lots);
             if (st.DesenhoMm > 0) ao.TextMm = st.DesenhoMm;
             ao.Font = string.IsNullOrWhiteSpace(st.Font) ? ao.Font : st.Font;
             ao.Edges = true;
@@ -467,7 +467,7 @@ public sealed class SheetBuilder
                     {
                         if (f.Pts.Count < 3) break;
                         ElementId type = f.Hatch
-                            ? Hatcher.TypeFor(_doc, Array.FindIndex(Hatcher.Palette.ToArray(), c => c.R == f.R && c.G == f.G && c.B == f.B) is int ix && ix >= 0 ? ix : 0, f.Cross, gray: f.R == f.G && f.G == f.B)
+                            ? (f.R == f.G && f.G == f.B ? Hatcher.TypeFor(_doc, 0, f.Cross, gray: true) : Hatcher.TypeForRgb(_doc, (f.R, f.G, f.B), f.Cross))
                             : RevitStyles.FillType(_doc, LotUse.Lote, $"GeoPoint - Sólido {f.R:X2}{f.G:X2}{f.B:X2}", (f.R, f.G, f.B));
                         var curves = new List<Curve>();
                         for (int i = 0; i < f.Pts.Count; i++)

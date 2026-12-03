@@ -202,11 +202,26 @@ public sealed class CmdExportarSig : CommandBase
     {
         if (!s.Project.Reference.IsSet)
         {
-            Ui.Warn("Ponto de referência não definido", "Para exportar para o Google Earth ou QGIS é preciso informar a coordenada de um vértice (Georreferência › Definir Referência).");
+            Ui.Warn("Ponto de referência não definido", "Para exportar para o Google Earth ou QGIS é preciso informar a coordenada de um vértice uma vez (Georreferência › Definir Referência). Depois disso este botão usa a referência salva no projeto.");
             return Result.Cancelled;
         }
         if (!NorthGuard.Ensure(s)) return Result.Cancelled;
         if (!s.Project.Lots.Any()) { Ui.Info("Nenhum lote cadastrado", "Use 'Reconhecer Lotes' primeiro."); return Result.Cancelled; }
+        // A referência salva no projeto vale sempre: não é preciso informar de novo. Abrir no Google Earth é o caminho direto.
+        var rf = s.Project.Reference;
+        var fm = new ValueFormatter(s.Settings.Format);
+        var choose = new TaskDialog("GeoPoint – Google Earth / QGIS")
+        {
+            MainInstruction = "Enviar os lotes para o Google Earth",
+            MainContent = $"Usando a referência salva no projeto{(string.IsNullOrWhiteSpace(rf.AnchorLabel) ? "" : $" ({rf.AnchorLabel})")}: {fm.Lat(rf.Lat)}, {fm.Lon(rf.Lon)}" +
+                          (rf.SetAt > DateTime.MinValue ? $", definida em {rf.SetAt:dd/MM/yyyy}." : "."),
+            CommonButtons = TaskDialogCommonButtons.Cancel,
+        };
+        choose.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Abrir no Google Earth", "Um arquivo por lote, na cor da hachura, com os vértices e as coordenadas. Os arquivos ficam na pasta \"<projeto> - Google Earth\".");
+        choose.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Exportar arquivos…", "KMZ, KML ou GeoJSON (QGIS), escolhendo a pasta e as opções.");
+        var how = choose.Show();
+        if (how == TaskDialogResult.CommandLink1) { QuickKmz(s, persistent: true); return Result.Succeeded; }
+        if (how != TaskDialogResult.CommandLink2) return Result.Cancelled;
         var ctx = s.NewContext();
         var pre = LotServices.LotsFromSelection(s);
         var rows = ProjectContext.SortLots(s.Project.PhaseLots).Select(l => new LotRow(l, SafeArea(l)) { Selected = pre.Count == 0 ? l.Status == LotStatus.Ativo : pre.Contains(l.Id) }).ToList();
@@ -278,17 +293,19 @@ public sealed class CmdExportarSig : CommandBase
     /// Conferência no Google Earth logo depois de definir a referência: um KMZ por lote (cada lote entra separado), na cor da
     /// hachura do lote, com os vértices e as coordenadas. Com mais de um lote, você escolhe quais abrir.
     /// </summary>
-    internal static void QuickKmz(GpSession s)
+    /// <param name="persistent">true = grava na pasta "&lt;projeto&gt; - Google Earth" (ao lado do .rvt); false = pasta temporária.</param>
+    internal static void QuickKmz(GpSession s, bool persistent = false)
     {
         if (!NorthGuard.Ensure(s)) return;
         try
         {
             var ctx = s.NewContext();
-            var lots = ProjectContext.SortLots(s.Project.ActiveLots).ToList();
+            // Todos os lotes da fase (os arquivados também, para a situação anterior); os ativos já vêm marcados.
+            var lots = ProjectContext.SortLots(s.Project.PhaseLots).ToList();
             if (lots.Count == 0) return;
             if (lots.Count > 1)
             {
-                var rows = lots.Select(l => new LotRow(l, SafeArea(l)) { Selected = true }).ToList();
+                var rows = lots.Select(l => new LotRow(l, SafeArea(l)) { Selected = l.Status == LotStatus.Ativo }).ToList();
                 var pick = new LotPickerWindow("Conferir no Google Earth",
                     "Cada lote marcado vai como um arquivo separado para o Google Earth (polígono na cor da hachura do lote, com os vértices e as coordenadas).",
                     rows, null, "Abrir no Google Earth");
@@ -297,7 +314,7 @@ public sealed class CmdExportarSig : CommandBase
                 if (lots.Count == 0) return;
             }
             ctx.Settings.Kml.IncludeVertices = true; // conferência: sempre com todos os pontos
-            var dir = Path.Combine(Path.GetTempPath(), "GeoPoint", GisExport.SafeFileName(Folders.ProjectName(s)));
+            var dir = persistent ? EarthExport.ProjectFolder(s) : Path.Combine(Path.GetTempPath(), "GeoPoint", GisExport.SafeFileName(Folders.ProjectName(s)));
             var files = EarthExport.WritePerLot(s, ctx, lots, dir, "Conferência", kmz: true);
             EarthExport.OpenInEarth(files);
         }
@@ -337,6 +354,58 @@ public sealed class CmdExportarExcel : CommandBase
     }
 }
 
+
+/// <summary>Exporta as pranchas em DWG: todas num arquivo (lado a lado) ou um arquivo por prancha.</summary>
+[Transaction(TransactionMode.Manual)]
+public sealed class CmdExportarDwg : CommandBase
+{
+    protected override string Title => "Exportar DWG";
+
+    protected override Result Run(GpSession s)
+    {
+        var gp = new HashSet<string>(s.Project.Sheets.Select(g => g.SheetId));
+        var sheets = new FilteredElementCollector(s.Doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>()
+            .Where(v => !v.IsPlaceholder).OrderBy(v => v.SheetNumber, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (sheets.Count == 0) { Ui.Info("Nenhuma prancha", "Gere as pranchas primeiro (Pranchas)."); return Result.Cancelled; }
+        var faseSheets = new HashSet<string>(s.Project.Sheets.Where(g => g.FaseId == s.Project.Fase.Id).Select(g => g.SheetId));
+        var rows = sheets.Select(v => new SheetPickRow
+        {
+            Number = v.SheetNumber, Name = v.Name, PaperText = "", IsGeoPoint = gp.Contains(v.UniqueId), Selected = faseSheets.Contains(v.UniqueId), Tag = v,
+        }).ToList();
+        if (!rows.Any(r => r.Selected)) foreach (var r in rows.Where(r => r.IsGeoPoint)) r.Selected = true;
+        var w = new SheetExportWindow(rows, Folders.Default(s, s.Settings.Memorial.OutputFolder), Folders.ProjectName(s) + " - Pranchas");
+        w.ConfigureForDwg();
+        if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
+        var chosen = w.Selected.Select(r => (ViewSheet)r.Tag!).ToList();
+        if (chosen.Count == 0) { Ui.Warn("Exportar DWG", "Marque pelo menos uma prancha."); return Result.Cancelled; }
+        Directory.CreateDirectory(w.OutFolder);
+        var warnings = new List<string>();
+        string msg;
+        if (w.CombineAll)
+        {
+            string? file = null;
+            try { file = DwgExport.Combined(s.Doc, chosen, w.OutFolder, w.OutName, warnings); }
+            catch (Exception ex) { Logger.Error("DWG com todas as pranchas", ex); warnings.Add("Não foi possível montar o DWG único: " + ex.Message); }
+            if (file is not null) msg = $"{chosen.Count} prancha(s) num DWG só, lado a lado:\n{file}";
+            else
+            {
+                // Sem o arquivo único: um DWG por prancha, para você não ficar sem os arquivos.
+                int ok = DwgExport.Separate(s.Doc, chosen, w.OutFolder, w.OutName, warnings);
+                msg = $"O DWG único não pôde ser montado; foram gerados {ok} DWG(s), um por prancha, em {w.OutFolder}.";
+            }
+        }
+        else
+        {
+            int ok = DwgExport.Separate(s.Doc, chosen, w.OutFolder, w.OutName, warnings);
+            msg = $"{ok} prancha(s) exportada(s), um DWG cada, em {w.OutFolder}.";
+        }
+        Folders.Remember(s, Path.Combine(w.OutFolder, "x.dwg"));
+        if (w.OpenFolder) Ui.OpenFile(w.OutFolder);
+        if (warnings.Count > 0) Ui.Warn("Exportar DWG", msg + "\n\n" + string.Join("\n", warnings.Distinct().Take(15)));
+        else Ui.Info("Exportar DWG", msg + "\n\nImagens (satélite, logomarca) vão como arquivos ao lado do DWG: mantenha-os juntos.");
+        return Result.Succeeded;
+    }
+}
 
 /// <summary>Exporta as pranchas em PDF pelo recurso nativo do Revit (escala real, papel de cada prancha).</summary>
 [Transaction(TransactionMode.Manual)]

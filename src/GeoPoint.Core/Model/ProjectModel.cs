@@ -332,6 +332,8 @@ public sealed class LotRecord
     /// <summary>CAR do imóvel rural (deste lote/matrícula).</summary>
     public string Car { get; set; } = "";
     public string Observacoes { get; set; } = "";
+    /// <summary>Cor da hachura escolhida para o lote ("#RRGGBB"); vazio = a cor automática (pela ordem dos lotes).</summary>
+    public string HatchColor { get; set; } = "";
 
     /// <summary>Grava os proprietários do lote (lista e texto).</summary>
     public void SetOwners(IEnumerable<OwnerRecord> list)
@@ -771,6 +773,50 @@ public static class LotPalette
     };
 
     public static (byte R, byte G, byte B) Of(int index) => Colors[Math.Abs(index) % Colors.Length];
+
+    /// <summary>Paleta para escolher a cor da hachura: cores que combinam entre si e se distinguem bem na prancha.</summary>
+    public static readonly (string Name, byte R, byte G, byte B)[] Named =
+    {
+        ("Vermelho", 220, 60, 50), ("Azul", 40, 90, 210), ("Verde", 30, 150, 80), ("Laranja", 225, 140, 20),
+        ("Roxo", 140, 60, 190), ("Turquesa", 20, 150, 170), ("Magenta", 200, 50, 130), ("Oliva", 110, 110, 30),
+        ("Amarelo", 240, 210, 0), ("Marrom", 160, 82, 45), ("Azul-claro", 70, 160, 230), ("Verde-limão", 120, 190, 40),
+        ("Coral", 240, 110, 90), ("Grafite", 90, 95, 105),
+    };
+
+    /// <summary>"#RRGGBB" → cor; null se o texto não for uma cor.</summary>
+    public static (byte R, byte G, byte B)? Parse(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        string h = hex.Trim().TrimStart('#');
+        if (h.Length != 6 || !int.TryParse(h, System.Globalization.NumberStyles.HexNumber, null, out int v)) return null;
+        return ((byte)(v >> 16), (byte)((v >> 8) & 255), (byte)(v & 255));
+    }
+
+    public static string ToHex((byte R, byte G, byte B) c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    /// <summary>Cor do lote: a escolhida, ou a automática da posição dele.</summary>
+    public static (byte R, byte G, byte B) For(LotRecord lot, int autoIndex) => Parse(lot.HatchColor) ?? Of(autoIndex);
+
+    /// <summary>
+    /// Paleta de uma prancha: posição k = a cor escolhida do lote que tem a posição k (ou a automática). As hachuras, a prévia e as
+    /// convenções usam a mesma posição, então a cor escolhida aparece igual em tudo.
+    /// </summary>
+    public static List<(byte R, byte G, byte B)> SheetPalette(ParcelProject p, IReadOnlyDictionary<string, int> colors)
+    {
+        int n = Math.Max(Colors.Length, colors.Count == 0 ? 0 : colors.Values.Max() + 1);
+        var res = Enumerable.Range(0, n).Select(Of).ToList();
+        foreach (var (id, k) in colors)
+            if (k >= 0 && k < n && p.FindLot(id) is { } l && Parse(l.HatchColor) is { } c) res[k] = c;
+        return res;
+    }
+
+    /// <summary>Duas cores parecidas demais para distinguir lotes vizinhos na prancha (distância perceptual simples).</summary>
+    public static bool Similar((byte R, byte G, byte B) a, (byte R, byte G, byte B) b)
+    {
+        double rm = (a.R + b.R) / 2.0, dr = a.R - b.R, dg = a.G - b.G, db = a.B - b.B;
+        double d = Math.Sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db);
+        return d < 90;
+    }
 }
 
 /// <summary>

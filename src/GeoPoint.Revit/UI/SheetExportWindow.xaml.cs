@@ -45,6 +45,19 @@ public partial class SheetExportWindow : Window
         ColName.Header = "Cópia";
         ColPaper.Header = "Lotes";
     }
+    /// <summary>Mesma janela para o DWG: textos do formato.</summary>
+    public void ConfigureForDwg()
+    {
+        Title = "GeoPoint – Exportar DWG";
+        HeaderText.Text = "Exportar pranchas em DWG";
+        HintText.Text = "Todas as pranchas num DWG só, organizadas lado a lado na ordem da lista (o GeoPoint monta uma folha temporária com cópias das " +
+                        "pranchas, exporta pelo exportador DWG do Revit e desfaz tudo – o projeto não muda), ou um DWG por prancha. " +
+                        "Imagens (satélite, logomarca) vão como arquivos ao lado do DWG: o formato DWG não guarda imagens dentro dele.";
+        Combine.Content = "Todas as pranchas num DWG só (lado a lado)";
+        Separate.Content = "Um DWG por prancha";
+        FileName.ToolTip = "Nome do arquivo quando as pranchas vão num DWG só.";
+    }
+
     public string OutFolder => Folder.Text.Trim();
     public string OutName => string.IsNullOrWhiteSpace(FileName.Text) ? "Pranchas" : FileName.Text.Trim();
     public bool CombineAll => Combine.IsChecked == true;

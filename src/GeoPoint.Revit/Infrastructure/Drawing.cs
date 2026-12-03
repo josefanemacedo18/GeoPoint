@@ -44,10 +44,15 @@ public static class Annotator
         public bool LabelArea { get; set; } = true;
 
         /// <summary>O rótulo dos lotes escolhido na janela de Pranchas.</summary>
-        public Options WithSheetLabel(SheetSettings s)
+        public Options WithSheetLabel(SheetSettings s, ParcelProject? project = null, IReadOnlyList<LotRecord>? lots = null)
         {
-            LabelName = s.RotuloLote; LabelOwner = s.RotuloProprietario; LabelMatricula = s.RotuloMatricula;
-            LabelArea = s.RotuloArea; LabelPerimeter = s.RotuloPerimetro;
+            if (project is not null)
+                (LabelName, LabelOwner, LabelMatricula, LabelArea, LabelPerimeter) = LotLabels.SheetParts(s, project, lots);
+            else
+            {
+                LabelName = s.RotuloLote; LabelOwner = s.RotuloProprietario; LabelMatricula = s.RotuloMatricula;
+                LabelArea = s.RotuloArea; LabelPerimeter = s.RotuloPerimetro;
+            }
             return this;
         }
 
@@ -321,6 +326,17 @@ public static class Hatcher
     public static readonly (byte R, byte G, byte B)[] Palette = LotPalette.Colors;
 
     /// <summary>Tipo de hachura do índice de cor (o mesmo das hachuras dos lotes); cinza = área edificada.</summary>
+    /// <summary>Tipo de hachura de uma cor qualquer (cor escolhida do lote).</summary>
+    public static ElementId TypeForRgb(Document doc, (byte R, byte G, byte B) c, bool cross, double spacingMm = 1.6)
+    {
+        int k = Array.FindIndex(Palette, p => p.R == c.R && p.G == c.G && p.B == c.B);
+        if (k >= 0) return TypeFor(doc, k, cross, spacingMm);
+        var pattern = cross
+            ? RevitStyles.HatchPattern(doc, $"GeoPoint hachura cruzada {spacingMm:0.0} mm", 45, spacingMm * 1.4, true)
+            : RevitStyles.HatchPattern(doc, $"GeoPoint hachura 45° {spacingMm:0.0} mm", 45, spacingMm, false);
+        return RevitStyles.HatchType(doc, $"GeoPoint - Hachura {(cross ? "remanescente " : "")}{LotPalette.ToHex(c).TrimStart('#')}", pattern, new Color(c.R, c.G, c.B), true);
+    }
+
     public static ElementId TypeFor(Document doc, int colorIndex, bool cross, double spacingMm = 1.6, bool gray = false)
     {
         var pattern = cross
@@ -355,9 +371,13 @@ public static class Hatcher
             Clear(doc, lot, view);
             Region region;
             try { region = lot.ToRegion(); } catch { continue; }
-            var (r, g, b) = Palette[Math.Abs(colorIndex(lot)) % Palette.Length];
+            // A cor escolhida para o lote (Hachuras › cor) ou a automática da posição dele.
+            var custom = LotPalette.Parse(lot.HatchColor);
+            var (r, g, b) = custom ?? Palette[Math.Abs(colorIndex(lot)) % Palette.Length];
             bool rem = lot.IsRemanescente;
-            string name = $"GeoPoint - Hachura {(rem ? "remanescente " : "")}{Math.Abs(colorIndex(lot)) % Palette.Length + 1}";
+            string name = custom is not null
+                ? $"GeoPoint - Hachura {(rem ? "remanescente " : "")}{LotPalette.ToHex((r, g, b)).TrimStart('#')}"
+                : $"GeoPoint - Hachura {(rem ? "remanescente " : "")}{Math.Abs(colorIndex(lot)) % Palette.Length + 1}";
             var type = RevitStyles.HatchType(doc, name, rem ? cross : simple, new Color(r, g, b), true);
             double z = lot.SourceKind == "DetailLine" ? lot.ZFeet : zDefault;
             var loops = new List<CurveLoop> { RvtUnits.ToCurveLoop(region.Outer, z) };

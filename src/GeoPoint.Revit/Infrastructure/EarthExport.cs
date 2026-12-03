@@ -25,7 +25,8 @@ public static class EarthExport
         var order = ProjectContext.SortLots(s.Project.PhaseLots).ToList();
         foreach (var lot in lots)
         {
-            (byte, byte, byte)? c = null;
+            // A cor escolhida para o lote vale antes de tudo.
+            (byte, byte, byte)? c = LotPalette.Parse(lot.HatchColor);
             for (int i = lot.Hatches.Count - 1; i >= 0 && c is null; i--)
                 foreach (var uid in lot.Hatches[i].ElementIds)
                 {
@@ -44,6 +45,43 @@ public static class EarthExport
             res[lot.Id] = c ?? LotPalette.Of(idx < 0 ? res.Count : idx);
         }
         return res;
+    }
+
+    /// <summary>Pasta dos arquivos do Google Earth do projeto: "&lt;projeto&gt; - Google Earth", ao lado do arquivo do Revit.</summary>
+    public static string ProjectFolder(GpSession s)
+    {
+        string root;
+        try { root = string.IsNullOrWhiteSpace(s.Doc.PathName) ? "" : Path.GetDirectoryName(s.Doc.PathName) ?? ""; } catch { root = ""; }
+        if (root.Length == 0 || !Directory.Exists(root)) root = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string title = s.Doc.Title ?? "Projeto";
+        if (title.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase)) title = title[..^4];
+        return Path.Combine(root, GisExport.SafeFileName(title + " - Google Earth"));
+    }
+
+    /// <summary>
+    /// Situação antes e depois de uma operação (união, corte, desdobro…): dois KMZ, na cor da hachura de cada lote, numa pasta própria
+    /// da operação (para os prints da imagem de satélite das pranchas). Devolve os arquivos gravados (antes, depois).
+    /// </summary>
+    public static List<string> OperationSnapshot(GpSession s, OperationRecord op)
+    {
+        var files = new List<string>();
+        if (!s.Project.Reference.IsSet) return files;
+        var ctx = s.NewContext();
+        ctx.Settings.Kml.IncludeVertices = true;
+        var before = op.ParentIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!).ToList();
+        var after = op.ChildIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!).ToList();
+        string folder = Path.Combine(ProjectFolder(s), GisExport.SafeFileName($"{op.Nome} {op.Date:yyyy-MM-dd HHmm}"));
+        Directory.CreateDirectory(folder);
+        void Write(List<LotRecord> lots, string title)
+        {
+            if (lots.Count == 0) return;
+            string kml = GisExport.BuildKml(ctx, ProjectContext.SortLots(lots).ToList(), $"{op.Nome} – {title}", HatchColors(s, lots));
+            string path = Path.Combine(folder, GisExport.SafeFileName($"{op.Nome} - {title}") + ".kmz");
+            if (Ui.TryWrite(path, GisExport.BuildKmz(kml))) files.Add(path);
+        }
+        Write(before, "situação anterior");
+        Write(after, "situação nova");
+        return files;
     }
 
     /// <summary>Grava um KMZ (ou KML) para cada lote na pasta; devolve os arquivos gravados.</summary>

@@ -168,7 +168,7 @@ public sealed class LiveSplitSession : IExternalEventHandler
                 {
                     if (app.ActiveUIDocument?.Document is not { } active || !active.Equals(_doc))
                     {
-                        Ui.Info("Desmembramento", $"Volte para o projeto \"{_doc.Title}\" para concluir a divisão.");
+                        Ui.Info("Corte", $"Volte para o projeto \"{_doc.Title}\" para concluir a divisão.");
                         break;
                     }
                     var cuts = ReadCuts();
@@ -186,7 +186,7 @@ public sealed class LiveSplitSession : IExternalEventHandler
         catch (Exception ex)
         {
             Logger.Error("Desmembramento com a ferramenta Linha", ex);
-            Ui.Error("Desmembramento", ex.Message, ex);
+            Ui.Error("Corte", ex.Message, ex);
         }
     }
 

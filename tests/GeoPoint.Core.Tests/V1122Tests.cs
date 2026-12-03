@@ -41,7 +41,7 @@ public class V1122Tests
     public void SheetLabel_FollowsThePranchasChoice_AndNarrowLotKeepsEveryLine()
     {
         var (p, a, b) = Remembramento();
-        var ctx = TestProjects.Context(p, s => { s.Sheets.RotuloLote = false; });
+        var ctx = TestProjects.Context(p, s => { s.Sheets.RotuloLote = false; s.Sheets.Quadro = false; });
         var spec = new SheetSpec { Kind = SheetKind.Atual, Title = "SITUAÇÃO ATUAL", LotIds = { a.Id, b.Id } };
         var comp = SheetPreview.Compose(ctx, new[] { a, b }, spec, SheetTemplate.Default());
         var labels = comp.Plan.Texts.Where(x => x.Kind == AnnoTextKind.LotLabel).ToList();
@@ -54,5 +54,43 @@ public class V1122Tests
             Assert.Contains("PERÍMETRO", t);
             Assert.Contains("ÁREA", t);
         }
+    }
+
+    [Fact]
+    public void GeneralSheet_WithAreasTable_MovesMatriculaAndPerimeterToTheTable_AndOwnerIsNotRepeated()
+    {
+        var (p, a, b) = Remembramento();
+        var ctx = TestProjects.Context(p);   // quadro de áreas ligado (padrão)
+        var spec = new SheetSpec { Kind = SheetKind.Atual, Title = "SITUAÇÃO ATUAL", LotIds = { a.Id, b.Id }, QuadroIds = { a.Id, b.Id } };
+        var comp = SheetPreview.Compose(ctx, new[] { a, b }, spec, SheetTemplate.Default());
+        var labels = comp.Plan.Texts.Where(x => x.Kind == AnnoTextKind.LotLabel).Select(x => x.Text.Replace("\n", " ")).ToList();
+        Assert.Equal(2, labels.Count);
+        Assert.All(labels, t =>
+        {
+            Assert.Contains("ÁREA", t);
+            Assert.DoesNotContain("MATRÍCULA", t);
+            Assert.DoesNotContain("PERÍMETRO", t);
+            Assert.DoesNotContain("PROPRIETÁRIO EXEMPLO", t);   // o mesmo dono nos dois: está no carimbo
+        });
+        var fmt = new ValueFormatter(ctx.Settings.Format);
+        var quadro = SheetTable.Lots(new[] { a, b }, ctx, fmt, new SheetTextStyles());
+        Assert.Contains("Matrícula", quadro.Header);
+        Assert.Contains(quadro.Rows, r => r.Contains("7607"));
+        Assert.Contains(quadro.Rows, r => r.Contains("7033"));
+        Assert.Equal("TOTAL", quadro.Rows[^1][0]);
+    }
+
+    [Fact]
+    public void TinySegment_HasNoDistanceLabel_AndIsAPendency()
+    {
+        // Retângulo 12 × 30 com um vértice a 1 cm do canto (trecho de 0,01 m).
+        var lot = TestProjects.Poly("01", new Vec2(0, 0), new Vec2(12, 0), new Vec2(12, 30), new Vec2(11.99, 30), new Vec2(0, 30));
+        var p = TestProjects.Project(lot);
+        var ctx = TestProjects.Context(p);
+        var spec = new SheetSpec { Kind = SheetKind.Atual, Title = "PLANTA", LotIds = { lot.Id }, CoordTable = true };
+        var comp = SheetPreview.Compose(ctx, new[] { lot }, spec, SheetTemplate.Default());
+        Assert.DoesNotContain(comp.Plan.Texts, x => x.Kind == AnnoTextKind.Distance && x.Text.StartsWith("0,01"));
+        var content = SheetContent.Build(ctx, new ValueFormatter(ctx.Settings.Format), spec, new[] { lot }, ctx.Settings.DocumentCrs());
+        Assert.Contains(content.Pendencias, x => x.Contains("provável erro de desenho"));
     }
 }

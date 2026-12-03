@@ -97,7 +97,7 @@ public static class SheetPreview
             TextM = textM, OffsetM = 1.2 / k, DotRadiusM = 0.6 / k, PadM = 0.4 / k, LineFactor = 1.5, Obstacles = obstacles, ViewAngle = ang,
             // Prancha geral: só os pontos dos vértices (sem nome e sem coordenadas).
             Vertices = spec.Detailed, EdgeAngle = spec.Detailed, Dots = true, Edges = true, Confrontantes = true, Area = true,
-            LabelOf = labelOf ?? (r => DefaultLabel(r, ctx, fmt)),
+            LabelOf = labelOf ?? (r => DefaultLabel(r, ctx, fmt, lots)),
             PerLotVertexNames = lots.Count > 1,
             // Prancha geral (vários lotes) é visão do conjunto: sem coordenadas de referência.
             RefCallout = spec.Detailed ? r => r.Vertices.Count == 0 ? null : RefFor(r, actx, fmt, def) : null,
@@ -174,9 +174,9 @@ public static class SheetPreview
     }
 
     /// <summary>Rótulo do lote nas pranchas (o escolhido na janela de Pranchas: identificação, proprietário, matrícula, área, perímetro).</summary>
-    public static string DefaultLabel(LotReport rep, ProjectContext ctx, ValueFormatter fmt)
+    public static string DefaultLabel(LotReport rep, ProjectContext ctx, ValueFormatter fmt, IReadOnlyList<LotRecord>? lots = null)
     {
-        var s = ctx.Settings.Sheets;
-        return LotLabels.Text(rep, ctx.Project, fmt, s.RotuloProprietario, s.RotuloMatricula, s.RotuloPerimetro, s.RotuloLote, s.RotuloArea);
+        var (name, owner, mat, area, per) = LotLabels.SheetParts(ctx.Settings.Sheets, ctx.Project, lots);
+        return LotLabels.Text(rep, ctx.Project, fmt, owner, mat, per, name, area);
     }
 }

@@ -335,6 +335,8 @@ public static class AnnotationPlanner
                 {
                     string key = EdgeKey(s.Curve);
                     if (!used.Add(key)) continue;
+                    // Trecho de milímetros (vértice fora do snap): não ganha cota – só polui o desenho; a conferência avisa.
+                    if (s.LengthHorizontal < LotLabels.TinySegmentM) continue;
                     PlaceEdge(plan, cx, rep, s, key, fmt, o, hh, gap, blockSide);
                 }
 

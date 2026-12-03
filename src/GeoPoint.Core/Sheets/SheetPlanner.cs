@@ -58,8 +58,8 @@ public static class SheetPlanner
         var res = new List<SheetSpec>();
         // O nome escolhido ao registrar (desmembramento/desdobro, remembramento/unificação).
         string opName = op.Nome.ToUpperInvariant();
-        string Names(IEnumerable<LotRecord> ls) => string.Join(", ", ls.Select(l => l.DisplayName));
-        string subParents = op.Type == OperationType.Desmembramento ? $"{opName} DO {Names(parents).ToUpperInvariant()}" : $"{opName} DOS LOTES {string.Join(", ", parents.Select(l => l.Nome))}".ToUpperInvariant();
+        // Subtítulo: só o procedimento (UNIFICAÇÃO, DESDOBRO…). Os lotes e as matrículas estão na identificação e na transcrição.
+        string subParents = opName;
         if (r.Atual && parents.Count > 0)
             res.Add(new SheetSpec
             {

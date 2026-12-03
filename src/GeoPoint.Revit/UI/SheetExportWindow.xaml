@@ -29,7 +29,7 @@
                 <TextBox Grid.Row="1" Grid.Column="1" x:Name="FileName" ToolTip="Nome do arquivo quando as pranchas vão num PDF só."/>
                 <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal">
                     <RadioButton x:Name="Combine" GroupName="c" IsChecked="True" Content="Todas as pranchas num PDF só" Margin="4,6,16,4"/>
-                    <RadioButton GroupName="c" Content="Um PDF por prancha" Margin="4,6"/>
+                    <RadioButton x:Name="Separate" GroupName="c" Content="Um PDF por prancha" Margin="4,6"/>
                     <CheckBox x:Name="Open" IsChecked="True" Content="Abrir a pasta ao terminar" Margin="16,6,4,4"/>
                 </StackPanel>
             </Grid>

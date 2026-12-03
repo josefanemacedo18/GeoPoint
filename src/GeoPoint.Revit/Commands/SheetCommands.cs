@@ -141,7 +141,7 @@ public sealed class CmdPranchas : CommandBase
                 st0.Format.CoordFormat = coords;
                 st0.SyncPrimaryWithFormat();
                 var cctx = coords == s.Settings.Format.CoordFormat ? pctx : new ProjectContext(s.Project, st0);
-                return SheetPreview.Compose(cctx, ls, sp, tpl, mm, scale, Hatcher.Palette, r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation).WithSheetLabel(s.Settings.Sheets)),
+                return SheetPreview.Compose(cctx, ls, sp, tpl, mm, scale, LotPalette.SheetPalette(s.Project, sp.Colors), r => Annotator.LotLabel(r, pctx, new ValueFormatter(s.Settings.Format), Annotator.Options.From(s.Settings.Annotation).WithSheetLabel(s.Settings.Sheets, s.Project, ls)),
                     crs: st0.SheetCrs(), croqui: LocationImages.Resolve(s.Project, sp.Key, faseId) is not null,
                     croquiPx: SheetReview.CropWidth(s.Project, LocationImages.Resolve(s.Project, sp.Key, faseId), tpl));
             }
@@ -240,8 +240,7 @@ public sealed class CmdPranchas : CommandBase
             if (res == TaskDialogResult.CommandLink3) LotServices.SelectSources(s, pendLots.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!));
             if (res != TaskDialogResult.CommandLink1) return false;
         }
-        if (s.Project.Fases.Count > 1 && !viewsOnly)
-            foreach (var sp in specs) sp.Subtitle = string.Join(" – ", new[] { sp.Subtitle, s.Project.Fase.Label.ToUpperInvariant() }.Where(x => x.Length > 0));
+        // O subtítulo é o procedimento da fase (UNIFICAÇÃO, DESDOBRO, REGULARIZAÇÃO…); "Fase 2" é só organização interna do plugin.
         var chosenOp = w.Operation;
 
         var builder = new SheetBuilder(s, source, new SheetBuildOptions
@@ -310,6 +309,7 @@ public sealed class CmdHachuras : CommandBase
         var opts = new List<OptionItem>
         {
             new("clear", "Somente remover as hachuras do GeoPoint dos lotes marcados", false),
+            new("cores", "Escolher a cor de cada lote (paleta ou cor personalizada)", true),
             new("space", "Espaçamento da hachura no papel (mm)", 1.6),
             new("par", "Preencher parâmetros GP_* (lote, quadra, uso, matrícula, área, perímetro…) nas hachuras, para tabelas e etiquetas do Revit", true),
         };
@@ -317,6 +317,12 @@ public sealed class CmdHachuras : CommandBase
             PickerRows.Build(s, false), opts, "Aplicar");
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
         var lots = w.SelectedLots;
+        // Cor de cada lote: escolhida aqui (fica no lote e vale nas pranchas e no Google Earth).
+        if (!w.Option("clear") && w.Option("cores") && lots.Count > 0)
+        {
+            var cw = new HatchColorWindow(ProjectContext.SortLots(lots).ToList());
+            if (Ui.ShowDialog(cw, s.MainWindow) != true) return Result.Cancelled;
+        }
         int n = 0;
         using (var t = new Transaction(s.Doc, "GeoPoint: hachuras"))
         {

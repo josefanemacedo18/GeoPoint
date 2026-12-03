@@ -107,11 +107,11 @@ public sealed class SheetContent
 
         c.Orientacao.AddRange(SheetTexts.OrientationLines(ctx.Coords, tableCrs));
 
-        // Assinaturas: responsável técnico e proprietário(s).
+        // Assinatura: só o responsável técnico (quem assina a prancha).
         string reg = string.Join(" ", new[] { tech.Conselho, tech.Registro }.Where(x => !string.IsNullOrWhiteSpace(x)));
         string rrt = string.IsNullOrWhiteSpace(info.RrtArt) ? "" : (tech.Conselho == "CAU" ? "RRT " : "ART ") + info.RrtArt;
         c.Assinaturas.Add(new[] { tech.Nome.ToUpperInvariant(), string.Join(" – ", new[] { "Responsável Técnico", reg }.Where(x => x.Length > 0)), rrt });
-        if (owners.Length > 0) c.Assinaturas.Add(new[] { owners.ToUpperInvariant(), "Proprietário(s)", "" });
+        // Prancha é assinada só pelo responsável técnico (o proprietário assina o requerimento/anuência, não a prancha).
 
         // Conferência antes de emitir.
         if (owners.Length == 0) c.Pendencias.Add("Proprietário não informado (Gerenciar Lotes).");
@@ -135,6 +135,8 @@ public sealed class SheetContent
                 c.Pendencias.Add($"{r.Lot.DisplayName}: área medida {fmt.Area(r.AreaLocal)} difere mais de 5% da área da matrícula ({fmt.Area(at)}).");
             if (r.Lot.PerimetroTitulo is double pt && pt > 0 && Math.Abs(r.PerimeterLocal - pt) / pt > 0.05)
                 c.Pendencias.Add($"{r.Lot.DisplayName}: perímetro medido {fmt.Distance(r.PerimeterLocal)} difere mais de 5% do da matrícula ({fmt.Distance(pt)}).");
+            foreach (var tiny in r.Segments.Where(s => s.LengthHorizontal < LotLabels.TinySegmentM))
+                c.Pendencias.Add($"{r.Lot.DisplayName}: trecho de {fmt.Distance(tiny.LengthHorizontal)} entre {tiny.From.Name} e {tiny.To.Name} – provável erro de desenho (vértice fora do snap). Ele fica sem cota na prancha; corrija o vértice e use 'Atualizar Lotes'.");
             int sem = r.Segments.Count(s => string.IsNullOrWhiteSpace(s.Confrontante));
             if (sem > 0) c.Pendencias.Add($"{r.Lot.DisplayName}: {sem} divisa(s) sem confrontante.");
             // Confrontante que é lote do projeto sem proprietário: aparece pelo nome do lote.
@@ -212,7 +214,7 @@ public sealed class SheetContent
     /// <summary>Conteúdo de exemplo (prévia dos modelos de prancha).</summary>
     public static SheetContent Sample()
     {
-        var c = new SheetContent { Titulo = "SITUAÇÃO ATUAL", Subtitulo = "REMEMBRAMENTO DOS LOTES 01 E 02" };
+        var c = new SheetContent { Titulo = "SITUAÇÃO ATUAL", Subtitulo = "REMEMBRAMENTO" };
         c.Identificacao.Add(new("Proprietário", "Fulano de Tal"));
         c.Identificacao.Add(new("CPF/CNPJ", "000.000.000-00"));
         c.Identificacao.Add(new("Matrícula", "7607"));
@@ -231,7 +233,6 @@ public sealed class SheetContent
         c.Legenda.Add(new(LegendKind.MudancaConfrontante, "MUDANÇA DE CONFRONTAÇÃO"));
         c.Orientacao.AddRange(new[] { "SISTEMA GEODÉSICO DE REFERÊNCIA:", "SIRGAS 2000", "PROJEÇÃO UTM – FUSO 23S", "MC 45° WGr", "EPSG:31983" });
         c.Assinaturas.Add(new[] { "NOME DO RESPONSÁVEL", "Responsável Técnico – CAU A000000-0", "RRT 0000000" });
-        c.Assinaturas.Add(new[] { "FULANO DE TAL", "Proprietário(s)", "" });
         return c;
     }
 

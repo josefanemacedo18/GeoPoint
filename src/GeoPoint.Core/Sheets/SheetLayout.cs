@@ -19,7 +19,11 @@ public enum SheetOrientation { Retrato = 0, Paisagem = 1 }
 public static class SheetLayout
 {
     /// <summary>Escalas usuais (1:n).</summary>
-    public static readonly int[] StandardScales = { 100, 125, 150, 200, 250, 300, 400, 500, 600, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 50000 };
+    /// <summary>
+    /// Escalas usuais de planta: cada prancha escolhe a dela – a de maior desenho em que ele cabe com folga para as anotações (desenho
+    /// maior = textos com espaço, prancha menos carregada).
+    /// </summary>
+    public static readonly int[] StandardScales = { 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 50000 };
 
     /// <summary>Menor escala usual em que o desenho (m) cabe na área (mm) com a margem (mm) para as anotações.</summary>
     public static int ChooseScale(double widthM, double heightM, double areaWmm, double areaHmm, double marginMm)

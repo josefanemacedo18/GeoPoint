@@ -69,7 +69,7 @@ public static class SheetRenderer
     /// <summary>Espaço da imagem de localização na folha (mm): o bloco do croqui sem o cabeçalho e com 1,2 mm de margem; null = sem.</summary>
     public static PaperRect? CroquiRect(SheetTemplate t)
     {
-        var b = t.Block(SheetBlockKind.Croqui);
+        var b = t.LayoutBlocks().FirstOrDefault(x => x.Kind == SheetBlockKind.Croqui);
         if (b is null || b.W <= 2 || b.H <= 2) return null;
         var r = b.Rect;
         if (b.Title.Length > 0) r = new PaperRect(r.X0, r.Y0, r.X1, r.Y1 - t.Styles.CabecalhoMm * 2.15);
@@ -142,7 +142,7 @@ public static class SheetRenderer
         if (!i.FrameAndBlocks) return res;
 
         // ---- Blocos do carimbo.
-        foreach (var b in t.Blocks.Where(b => b.Visible && b.W > 2 && b.H > 2))
+        foreach (var b in t.LayoutBlocks().Where(b => b.W > 2 && b.H > 2))
         {
             var r = b.Rect;
             Rect(res, r, PLineStyle.Bloco);
@@ -629,8 +629,12 @@ public static class SheetRenderer
         while (true)
         {
             tl = Wrap(i.Content.Titulo, inner.Width, size, true);
-            if (tl.Count * LineH(size) + subLines.Count * LineH(subSize) + footH <= inner.Height || size <= 1.6) break;
-            size = Math.Round(size - 0.1, 2);
+            subLines = sub.Length > 0 ? Wrap(sub, inner.Width, subSize) : new List<string>();
+            // Título, subtítulo e a linha da data nunca se sobrepõem: reduz o título, depois o subtítulo.
+            if (tl.Count * LineH(size) + subLines.Count * LineH(subSize) + footH <= inner.Height) break;
+            if (size > 1.6) size = Math.Round(size - 0.1, 2);
+            else if (subSize > 1.1) subSize = Math.Round(subSize - 0.1, 2);
+            else break;
         }
         double blockH = tl.Count * LineH(size) + subLines.Count * LineH(subSize);
         double top = inner.Y0 + footH + (inner.Height - footH + blockH) / 2;
@@ -661,6 +665,10 @@ public static class SheetRenderer
         res.Add(new PText(tip + dir * 0.8, "N", Math.Max(2.2, st.ValorMm * 1.4), true, PTextH.Center, PTextV.Bottom));
     }
 
+    /// <summary>
+    /// Quadro (coordenadas ou áreas): título em negrito e o sistema numa linha menor; cabeçalho com fundo cinza-claro; linhas finas só
+    /// na horizontal (sem a grade de colunas, mais limpo); primeira coluna à esquerda e as demais centralizadas.
+    /// </summary>
     private static void Table(List<SheetPrim> res, SheetTable t, PaperRect r)
     {
         res.Add(new PFill(Corners(r), 255, 255, 255));
@@ -668,7 +676,9 @@ public static class SheetRenderer
         double y = r.Y1 - 0.6;
         for (int k = 0; k < t.TitleLines.Count; k++)
         {
-            res.Add(new PText(new Vec2(r.Center.X, y - t.TitleLineH / 2), t.TitleLines[k], t.TitleMm, k == 0, PTextH.Center, PTextV.Middle));
+            double sz = k == 0 ? t.TitleMm : t.NoteMm;
+            res.Add(new PText(new Vec2(r.Center.X, y - t.TitleLineH / 2), t.TitleLines[k], sz, k == 0, PTextH.Center, PTextV.Middle,
+                R: (byte)(k == 0 ? 0 : 70), G: (byte)(k == 0 ? 0 : 70), B: (byte)(k == 0 ? 0 : 70)));
             y -= t.TitleLineH;
         }
         y -= 0.6;
@@ -677,14 +687,22 @@ public static class SheetRenderer
         foreach (var w in t.ColWidths) xs.Add(xs[^1] + w);
         int rows = t.Rows.Count + 1;
         double top = y, bottom = y - rows * t.RowH;
-        for (int k = 0; k <= rows; k++) res.Add(new PLine(new Vec2(xs[0], top - k * t.RowH), new Vec2(xs[^1], top - k * t.RowH), PLineStyle.Fina));
-        foreach (var x in xs) res.Add(new PLine(new Vec2(x, top), new Vec2(x, bottom), PLineStyle.Fina));
+        // Cabeçalho com fundo cinza-claro.
+        res.Add(new PFill(Corners(new PaperRect(xs[0], top - t.RowH, xs[^1], top)), 225, 225, 225));
+        res.Add(new PLine(new Vec2(xs[0], top), new Vec2(xs[^1], top), PLineStyle.Fina));
+        for (int k = 1; k <= rows; k++) res.Add(new PLine(new Vec2(xs[0], top - k * t.RowH), new Vec2(xs[^1], top - k * t.RowH), PLineStyle.Fina));
+        res.Add(new PLine(new Vec2(xs[0], top), new Vec2(xs[0], bottom), PLineStyle.Fina));
+        res.Add(new PLine(new Vec2(xs[^1], top), new Vec2(xs[^1], bottom), PLineStyle.Fina));
         void Row(int k, string[] cells, bool bold)
         {
             double cy = top - k * t.RowH - t.RowH / 2;
             for (int c = 0; c < cells.Length && c < t.ColWidths.Length; c++)
                 if (!string.IsNullOrEmpty(cells[c]))
-                    res.Add(new PText(new Vec2((xs[c] + xs[c + 1]) / 2, cy), cells[c], t.TextMm, bold, PTextH.Center, PTextV.Middle));
+                {
+                    bool left = c == 0 && k > 0;
+                    res.Add(new PText(new Vec2(left ? xs[c] + 1.2 : (xs[c] + xs[c + 1]) / 2, cy), cells[c], t.TextMm, bold,
+                        left ? PTextH.Left : PTextH.Center, PTextV.Middle));
+                }
         }
         Row(0, t.Header, true);
         for (int k = 0; k < t.Rows.Count; k++) Row(k + 1, t.Rows[k], t.BoldRows.Contains(k));

@@ -6,6 +6,27 @@ namespace GeoPoint.Core.Calc;
 /// <summary>Rótulo do lote (o mesmo na vista do Revit, nas pranchas e nas prévias).</summary>
 public static class LotLabels
 {
+    /// <summary>Trecho mais curto que isto (5 cm) é erro de desenho: fica sem cota e vira pendência na conferência.</summary>
+    public const double TinySegmentM = 0.05;
+
+    /// <summary>
+    /// Partes do rótulo nas pranchas: as escolhidas na janela de Pranchas; numa prancha de vários lotes do mesmo proprietário, o nome
+    /// dele não se repete em cada lote (já está no carimbo).
+    /// </summary>
+    public static (bool Name, bool Owner, bool Matricula, bool Area, bool Perimeter) SheetParts(Settings.SheetSettings st, ParcelProject p, IReadOnlyList<LotRecord>? lots)
+    {
+        bool owner = st.RotuloProprietario;
+        if (owner && lots is { Count: > 1 })
+        {
+            var owners = lots.Select(p.EffectiveOwner).ToList();
+            if (owners.All(o => o.Length > 0) && owners.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1) owner = false;
+        }
+        // Prancha de vários lotes com o quadro de áreas: matrícula e perímetro ficam no quadro (uma linha por lote), e o desenho
+        // fica só com a identificação e a área – nada se perde e o mapa não fica carregado.
+        bool general = lots is { Count: > 1 } && st.Quadro;
+        return (st.RotuloLote, owner, st.RotuloMatricula && !general, st.RotuloArea, st.RotuloPerimetro && !general);
+    }
+
     /// <summary>
     /// Identificação (Lote X – Quadra Y); proprietário; matrícula; área; perímetro (sem CPF). Cada parte pode ser desligada
     /// (ex.: só o proprietário, sem o número do lote). A primeira linha sai em negrito.

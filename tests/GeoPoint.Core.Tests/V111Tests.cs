@@ -212,7 +212,7 @@ public class V111Tests
         var ctx = TestProjects.Context(p);
         var fmt = new ValueFormatter(ctx.Settings.Format);
         var specs = SheetPlanner.ForOperation(p, op, new SheetRequest());
-        Assert.All(specs, sp => Assert.StartsWith("DESDOBRO DO", sp.Subtitle));
+        Assert.All(specs, sp => Assert.Equal("DESDOBRO", sp.Subtitle));
         var content = SheetContent.Build(ctx, fmt, specs[0], new[] { parent }, ctx.Settings.DocumentCrs());
         Assert.Contains(content.Registro, x => x.Label == "Procedimento" && x.Value == "Desdobro");
         Assert.Contains(content.Registro, x => x.Label == "Transcrição" && x.Value.StartsWith("DESDOBRO DO LOTE URBANO"));
@@ -241,7 +241,7 @@ public class V111Tests
         var ctx = TestProjects.Context(p);
         var fmt = new ValueFormatter(ctx.Settings.Format);
         var specs = SheetPlanner.ForOperation(p, op, new SheetRequest());
-        Assert.All(specs, sp => Assert.StartsWith("UNIFICAÇÃO DOS LOTES", sp.Subtitle));
+        Assert.All(specs, sp => Assert.Equal("UNIFICAÇÃO", sp.Subtitle));
         var content = SheetContent.Build(ctx, fmt, specs[0], new[] { a, b }, ctx.Settings.DocumentCrs());
         Assert.Contains(content.Registro, x => x.Label == "Procedimento" && x.Value == "Unificação");
         Assert.Contains(content.Registro, x => x.Label == "Transcrição" && x.Value.EndsWith("RESULTANTE DA UNIFICAÇÃO."));
