@@ -92,13 +92,13 @@ public sealed class SheetContent
         foreach (var l in lots) { try { reps.Add(ctx.Report(l)); } catch { } }
         if (reps.Count == 1)
         {
-            c.Quadro.Add(new("ÁREA", fmt.Area(reps[0].AreaLocal)));
-            c.Quadro.Add(new("PERÍMETRO", fmt.Distance(reps[0].PerimeterLocal)));
+            c.Quadro.Add(new("ÁREA", fmt.Area(reps[0].AreaShown)));
+            c.Quadro.Add(new("PERÍMETRO", fmt.Distance(reps[0].PerimeterShown)));
         }
         else if (reps.Count > 1)
         {
             c.Quadro.Add(new("LOTES", reps.Count.ToString()));
-            c.Quadro.Add(new("ÁREA TOTAL", fmt.Area(reps.Sum(r => r.AreaLocal))));
+            c.Quadro.Add(new("ÁREA TOTAL", fmt.Area(reps.Sum(r => r.AreaShown))));
         }
 
         // Convenções: só o que aparece no desenho, com as mesmas cores e hachuras.
@@ -131,10 +131,10 @@ public sealed class SheetContent
         foreach (var r in reps)
         {
             int before = c.Pendencias.Count;
-            if (r.Lot.AreaTitulo is double at && at > 0 && Math.Abs(r.AreaLocal - at) / at > 0.05)
-                c.Pendencias.Add($"{r.Lot.DisplayName}: área medida {fmt.Area(r.AreaLocal)} difere mais de 5% da área da matrícula ({fmt.Area(at)}).");
-            if (r.Lot.PerimetroTitulo is double pt && pt > 0 && Math.Abs(r.PerimeterLocal - pt) / pt > 0.05)
-                c.Pendencias.Add($"{r.Lot.DisplayName}: perímetro medido {fmt.Distance(r.PerimeterLocal)} difere mais de 5% do da matrícula ({fmt.Distance(pt)}).");
+            if (r.Lot.AreaTitulo is double at && at > 0 && Math.Abs(r.AreaShown - at) / at > 0.05)
+                c.Pendencias.Add($"{r.Lot.DisplayName}: área medida {fmt.Area(r.AreaShown)} difere mais de 5% da área da matrícula ({fmt.Area(at)}).");
+            if (r.Lot.PerimetroTitulo is double pt && pt > 0 && Math.Abs(r.PerimeterShown - pt) / pt > 0.05)
+                c.Pendencias.Add($"{r.Lot.DisplayName}: perímetro medido {fmt.Distance(r.PerimeterShown)} difere mais de 5% do da matrícula ({fmt.Distance(pt)}).");
             // Lado curto (5 cm a 50 cm): pode ser real (recuo, chanfro) ou um vértice fora do lugar – você confere e decide.
             foreach (var sh in r.Segments.Where(s => s.LengthHorizontal >= LotLabels.TinySegmentM && s.LengthHorizontal < LotLabels.ShortSideM))
                 c.Pendencias.Add($"{r.Lot.DisplayName}: lado curto de {fmt.Distance(sh.LengthHorizontal)} entre {sh.From.Name} e {sh.To.Name} – confira se é real. Se for, gere mesmo assim (ele sai com distância e azimute, com linha de chamada).");

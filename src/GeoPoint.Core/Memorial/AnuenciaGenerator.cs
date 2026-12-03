@@ -14,7 +14,7 @@ public sealed class ConfrontanteGroup
     public LotRecord? Lote { get; init; }
     public ViaRecord? Via { get; init; }
     public List<SegmentReport> Segments { get; } = new();
-    public double Length => Segments.Sum(s => s.LengthHorizontal);
+    public double Length => Segments.Sum(s => s.Dist);
 }
 
 /// <summary>Declaração de anuência (concordância de limites) de cada confrontante.</summary>
@@ -153,8 +153,8 @@ public sealed class AnuenciaGenerator
                 {
                     new($"{s.From.Name} – {s.To.Name}", false, ParaAlign.Center),
                     new(s.Lado == LadoLote.Automatico ? "–" : LadoInfo.Label(s.Lado), false, ParaAlign.Center),
-                    new(_fmt.Angle(s.AzimuthTrue), false, ParaAlign.Center),
-                    new(s.IsArc ? $"D={_fmt.DistanceValue(s.LengthHorizontal)} R={_fmt.DistanceValue(s.Radius ?? 0)}" : _fmt.DistanceValue(s.LengthHorizontal), false, ParaAlign.Center),
+                    new(_fmt.Angle(s.Az), false, ParaAlign.Center),
+                    new(s.IsArc ? $"D={_fmt.DistanceValue(s.Dist)} R={_fmt.DistanceValue(s.Radius ?? 0)}" : _fmt.DistanceValue(s.Dist), false, ParaAlign.Center),
                     new(Coord(s.From) + "\n" + Coord(s.To), false, ParaAlign.Left),
                 });
             }

@@ -202,7 +202,7 @@ public static class GisExport
                         w.WriteStartElement("Placemark");
                         w.WriteElementString("name", $"{lot.DisplayName}: {s.From.Name}–{s.To.Name}");
                         w.WriteStartElement("description");
-                        w.WriteCData($"{fmt.AngleWord}: {fmt.Angle(s.AzimuthTrue)}<br/>Distância: {fmt.Distance(s.LengthHorizontal)}<br/>Confrontante: {System.Net.WebUtility.HtmlEncode(s.Confrontante)}");
+                        w.WriteCData($"{fmt.AngleWord}: {fmt.Angle(s.Az)}<br/>Distância: {fmt.Distance(s.Dist)}<br/>Confrontante: {System.Net.WebUtility.HtmlEncode(s.Confrontante)}");
                         w.WriteEndElement();
                         w.WriteElementString("styleUrl", "#segmento");
                         w.WriteStartElement("LineString");
@@ -235,8 +235,8 @@ public static class GisExport
         D("lote", lot.Nome);
         D("quadra", lot.Quadra);
         D("uso", LotUseInfo.Label(lot.Uso));
-        D("area_m2", r.AreaLocal.ToString("0.00", Inv));
-        D("perimetro_m", r.PerimeterLocal.ToString("0.00", Inv));
+        D("area_m2", r.AreaShown.ToString("0.00", Inv));
+        D("perimetro_m", r.PerimeterShown.ToString("0.00", Inv));
         // Mesmos dados do memorial e das pranchas (lotes de desmembramento sem matrícula própria não herdam a do imóvel).
         D("matricula", p.EffectiveMatricula(lot));
         D("proprietario", p.EffectiveOwner(lot));
@@ -249,8 +249,8 @@ public static class GisExport
         var sb = new StringBuilder("<table>");
         void Row(string k, string v) { if (!string.IsNullOrWhiteSpace(v)) sb.Append($"<tr><td><b>{E(k)}</b></td><td>{E(v)}</td></tr>"); }
         Row("Uso", LotUseInfo.Label(lot.Uso));
-        Row("Área", fmt.Area(r.AreaLocal));
-        Row("Perímetro", fmt.Distance(r.PerimeterLocal));
+        Row("Área", fmt.Area(r.AreaShown));
+        Row("Perímetro", fmt.Distance(r.PerimeterShown));
         if (r.Testada > 0) Row("Testada", fmt.Distance(r.Testada));
         Row("Matrícula", p.EffectiveMatricula(lot));
         Row("Proprietário", p.EffectiveOwner(lot));
@@ -302,9 +302,9 @@ public static class GisExport
                 w.WriteString("lote", lot.Nome);
                 w.WriteString("quadra", lot.Quadra);
                 w.WriteString("uso", LotUseInfo.Label(lot.Uso));
-                w.WriteNumber("area_m2", Math.Round(r.AreaLocal, 4));
+                w.WriteNumber("area_m2", Math.Round(r.AreaShown, 4));
                 if (r.AreaUtm is double au) w.WriteNumber("area_utm_m2", Math.Round(au, 4));
-                w.WriteNumber("perimetro_m", Math.Round(r.PerimeterLocal, 4));
+                w.WriteNumber("perimetro_m", Math.Round(r.PerimeterShown, 4));
                 w.WriteNumber("testada_m", Math.Round(r.Testada, 4));
                 w.WriteString("matricula", ctx.Project.EffectiveMatricula(lot));
                 w.WriteString("proprietario", ctx.Project.EffectiveOwner(lot));

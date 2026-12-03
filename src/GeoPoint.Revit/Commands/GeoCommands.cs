@@ -268,6 +268,10 @@ public sealed class CmdCaminhamento : CommandBase
                 break;
         }
 
+        // Base das medidas: a do documento (frase do texto ou conferência) ou, com coordenadas UTM sem nada que diga, a escolha do usuário.
+        var basisChoice = ChooseBasis(s, d);
+        if (basisChoice.Cancel) return Result.Cancelled;
+
         using var t = new Transaction(s.Doc, "GeoPoint: desenhar perímetro");
         t.Start();
         bool refChanged = false;
@@ -285,9 +289,44 @@ public sealed class CmdCaminhamento : CommandBase
             };
             refChanged = true;
         }
+        bool basisChanged = false;
+        if (basisChoice.Basis is MeasureBasis nb)
+        {
+            MeasureBases.Apply(s.Project, nb, basisChoice.Why, d.InputZone, d.InputSouth);
+            basisChanged = true;
+        }
+        else if (d.InputZone is >= 1 and <= 60 && s.Project.Medidas.FusoUtm == 0)
+        {
+            // Fuso do documento fica fixo: as coordenadas UTM de saída saem no mesmo fuso das que você recebeu.
+            s.Project.Medidas.FusoUtm = d.InputZone;
+            s.Project.Medidas.FusoSul = d.InputSouth;
+            basisChanged = true;
+        }
         var ctx = s.NewContext();
+        // Azimutes e distâncias do plano UTM (desenho por trechos): convertidos para o terreno, que é o plano do desenho.
+        string conv = "";
+        Vec2 Fix(Vec2 enu) => enu;
+        Func<Vec2, Vec2> fix = Fix;
+        if (d.FromCourses && (basisChoice.Basis ?? MeasureBases.Of(s.Project.Medidas)) == MeasureBasis.PlanoUtm && s.Project.Medidas.Definida)
+        {
+            var at = d.FirstGeodetic ?? (ctx.Coords.HasGeoreference ? ctx.Coords.Origin : (GeodeticCoord?)null);
+            if (at is GeodeticCoord gat)
+            {
+                var lf = LocalFactors.At(gat, ctx.Coords.AutoZone ?? UtmZone.FromLonLat(gat.LonDeg, gat.LatDeg));
+                double rot = -lf.ConvergenceDeg * Math.PI / 180, k = lf.GroundPerGrid;
+                fix = v => v.Rotate(rot) * k;
+                conv = $"\n\nAzimutes e distâncias do plano UTM convertidos para o terreno (convergência {AngleText.FormatDms(lf.ConvergenceDeg, 1)}, fator {lf.GroundPerGrid:0.000000}): as cotas voltam a mostrar os valores do documento.";
+            }
+            else conv = "\n\n⚠ Os azimutes e distâncias são do plano UTM, mas o projeto ainda não tem ponto de referência: o desenho ficou com os valores como estão (sem a convergência e o fator de escala).";
+        }
         // Trechos no plano local (leste/norte, primeiro vértice na origem) → desenho (rotação do norte do projeto).
-        Vec2 Map(Vec2 enu) => start + ctx.Coords.VectorFromEnu(enu);
+        // Na posição das coordenadas: cada ponto passa pela conversão geodésica (exato mesmo longe do ponto de referência – o plano
+        // local do documento e o do projeto não têm a mesma orientação fora do ponto de referência).
+        bool exact = d.Placement == PerimeterPlacement.Coordinates && !d.FromCourses && d.FirstGeodetic is GeodeticCoord && ctx.Coords.HasGeoreference;
+        var first = d.FirstGeodetic ?? default;
+        Vec2 Map(Vec2 enu) => exact
+            ? ctx.Coords.FromGeodetic(Geocentric.FromEnu(first, enu.X, enu.Y, 0, Ellipsoid.GRS80)) ?? start + ctx.Coords.VectorFromEnu(enu)
+            : start + ctx.Coords.VectorFromEnu(fix(enu));
         var curves = d.Curves.Select(c => c is ArcCurve
             ? CurveFactory.FromThreePoints(Map(c.Start), Map(c.Mid), Map(c.End))
             : (Curve2)new LineCurve(Map(c.Start), Map(c.End))).ToList();
@@ -299,7 +338,7 @@ public sealed class CmdCaminhamento : CommandBase
             ? GeoPoint.Core.Operations.PendingConfrontantes.Store(s.Project, curves, created.Select(c => c.UniqueId).ToList(), d.Confrontantes, d.SourceFile, d.Lados)
             : 0;
         if (refChanged) ControlPointDrawer.RedrawAll(s);
-        if (refChanged || pending > 0) ProjectStore.Save(s.Doc, s.Project);
+        if (refChanged || pending > 0 || basisChanged) ProjectStore.Save(s.Doc, s.Project);
         t.Commit();
         var ids = created.Select(c => c.Id).ToList();
         if (ids.Count > 0)
@@ -316,10 +355,54 @@ public sealed class CmdCaminhamento : CommandBase
         Ui.Info("Perímetro desenhado",
             $"{ids.Count} linha(s) criada(s) {where} e selecionada(s).\n\n{d.Summary}" +
             (refChanged ? $"\n\nO vértice {d.StartName} passou a ser o ponto de referência do projeto (o topo da vista é o norte)." : "") +
+            (basisChoice.Basis is MeasureBasis bb ? $"\n\nBase das medidas do projeto: {MeasureBases.ShortName(bb)} ({basisChoice.Why}). Cotas, pranchas, quadros e memorial saem nela." : "") + conv +
             (pending > 0
                 ? $"\n\n{pending} confrontante(s) ficaram guardados com as linhas. Use 'Reconhecer Lotes' neste contorno: o lote já sai com eles (confira em Gerenciar Lotes)."
                 : "\n\nUse 'Reconhecer Lotes' para transformar o contorno em lote."));
         return Result.Succeeded;
+    }
+
+    /// <summary>
+    /// Base das medidas a gravar no projeto. Documento que diz (ou cuja conferência mostra) a base: usa a dele – e pergunta só se o
+    /// projeto já estiver noutra. Coordenadas UTM sem nada que diga e projeto sem base: pergunta, mostrando a diferença no local.
+    /// </summary>
+    private static (MeasureBasis? Basis, string Why, bool Cancel) ChooseBasis(GpSession s, PerimeterDrawingData d)
+    {
+        var m = s.Project.Medidas;
+        var current = m.Definida ? MeasureBases.Of(m) : null;
+        if (d.DetectedBasis is MeasureBasis det)
+        {
+            if (current is null || current == det) return current == det ? (null, "", false) : (det, d.BasisWhy, false);
+            bool change = Ui.Confirm("Base das medidas",
+                $"O documento usa {MeasureBases.Name(det)} ({d.BasisWhy}).\n\nO projeto está em {MeasureBases.Name(current.Value)}" +
+                (m.Origem.Length > 0 ? $" ({m.Origem})" : "") + ".\n\nMudar o projeto para a base do documento? Cotas, pranchas e memorial passam a sair nela.",
+                "Usar a base do documento", "Manter a base do projeto");
+            return change ? (det, d.BasisWhy, false) : (null, "", false);
+        }
+        if (current is not null || d.FromCourses || d.InputZone == 0 || d.FirstGeodetic is not GeodeticCoord g) return (null, "", false);
+        var lf = LocalFactors.At(g, new UtmZone(d.InputZone, d.InputSouth));
+        double per100 = 100 / lf.GroundPerGrid;
+        var td = new TaskDialog("GeoPoint")
+        {
+            MainInstruction = "Em que plano estão as distâncias do documento?",
+            MainContent = "As coordenadas são UTM. As mesmas coordenadas dão distâncias e azimutes diferentes conforme o plano:\n" +
+                          $"• no plano UTM: 100,000 m;\n• no terreno: {(100 * lf.GroundPerGrid).ToString("0.000", Fmt.Pt)} m " +
+                          $"(diferença de {Math.Abs(per100 - 100) * 10:0} mm a cada 100 m), e azimutes {AngleText.FormatDms(Math.Abs(lf.ConvergenceDeg), 0)} diferentes.\n\n" +
+                          "O desenho fica sempre no tamanho do terreno; a escolha decide quais números saem nas cotas, pranchas e memorial.",
+            CommonButtons = TaskDialogCommonButtons.Cancel,
+        };
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Plano UTM",
+            "Distâncias calculadas direto das coordenadas UTM (Pitágoras) – o comum em cartório, prefeitura, planilhas e CAD em UTM.");
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Terreno / SGL",
+            "Distância horizontal no terreno e azimute verdadeiro – memorial do SIGEF (SGL) e levantamento topográfico.");
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink3, "Decidir depois", "Fica no terreno; mude em Georreferência › Precisão.");
+        return td.Show() switch
+        {
+            TaskDialogResult.CommandLink1 => (MeasureBasis.PlanoUtm, "escolhida ao desenhar pelas coordenadas UTM", false),
+            TaskDialogResult.CommandLink2 => (MeasureBasis.Terreno, "escolhida ao desenhar pelas coordenadas UTM", false),
+            TaskDialogResult.CommandLink3 => (null, "", false),
+            _ => (null, "", true),
+        };
     }
 }
 
@@ -461,6 +544,73 @@ public sealed class CmdImportarKml : CommandBase
         if (cmp.Count > 0)
             msg += "\n\nConferência com os vértices já desenhados:\n" + string.Join("\n", cmp.Take(12).Select(x => $"• {x.Point.Nome}: {x.VertexName} do {x.Lot!.DisplayName} a {Fmt.N(x.Distance!.Value, 2)} m"));
         Ui.Info("Pontos importados", msg);
+        return Result.Succeeded;
+    }
+}
+
+/// <summary>Diagnóstico de precisão e base das medidas do projeto (plano UTM, terreno/SGL ou elipsoide).</summary>
+[Transaction(TransactionMode.Manual)]
+public sealed class CmdPrecisao : CommandBase
+{
+    protected override string Title => "Precisão";
+    protected override string? BackupReason => null;
+
+    protected override Result Run(GpSession s)
+    {
+        var ctx = s.NewContext();
+        var info = PrecisionReport.Describe(ctx);
+        var current = MeasureBases.Of(ctx.AzType, ctx.DistType, ctx.AreaKind);
+        var td = new TaskDialog("GeoPoint")
+        {
+            MainInstruction = "Precisão de coordenadas, distâncias e azimutes",
+            MainContent = string.Join("\n\n", info) + "\n\nEscolha a base das medidas (vale em cotas, pranchas, quadros, memorial, anuência e planilha):",
+            CommonButtons = TaskDialogCommonButtons.Close,
+        };
+        string Mark(MeasureBasis b) => current == b ? " (atual)" : "";
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Plano UTM" + Mark(MeasureBasis.PlanoUtm),
+            "Distâncias e azimutes calculados das coordenadas UTM – cartório, prefeitura, planilhas e CAD em UTM.");
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Terreno / SGL" + Mark(MeasureBasis.Terreno),
+            "Distância horizontal no terreno e azimute verdadeiro – SIGEF (SGL) e levantamento topográfico.");
+        td.AddCommandLink(TaskDialogCommandLinkId.CommandLink3, "Elipsoide" + Mark(MeasureBasis.Elipsoide),
+            "Distâncias e azimutes geodésicos (sobre o elipsoide).");
+        if (s.Project.Medidas.FusoUtm > 0)
+            td.AddCommandLink(TaskDialogCommandLinkId.CommandLink4, "Fuso UTM pelo ponto de referência",
+                $"Hoje o fuso está fixo em {s.Project.Medidas.FusoUtm} (o do documento das coordenadas).");
+        var res = td.Show();
+        MeasureBasis? pick = res switch
+        {
+            TaskDialogResult.CommandLink1 => MeasureBasis.PlanoUtm,
+            TaskDialogResult.CommandLink2 => MeasureBasis.Terreno,
+            TaskDialogResult.CommandLink3 => MeasureBasis.Elipsoide,
+            _ => null,
+        };
+        bool zoneReset = res == TaskDialogResult.CommandLink4;
+        if (pick is null && !zoneReset) return Result.Cancelled;
+        if (pick == current && !zoneReset && s.Project.Medidas.Definida) return Result.Succeeded;
+
+        int updated = 0;
+        using (var t = new Transaction(s.Doc, "GeoPoint: base das medidas"))
+        {
+            t.Start();
+            if (pick is MeasureBasis b) MeasureBases.Apply(s.Project, b, "escolhida em Precisão");
+            if (zoneReset) s.Project.Medidas.FusoUtm = 0;
+            // As cotas já desenhadas são refeitas na base nova (mesmas vistas).
+            var c2 = s.NewContext();
+            var fmt = new GeoPoint.Core.Memorial.ValueFormatter(s.Settings.Format);
+            foreach (var g in s.Project.ActiveLots.SelectMany(l => l.Annotations.Select(a => (Lot: l, a.ViewId))).Distinct().GroupBy(x => x.ViewId))
+            {
+                if (ElementUtil.ByUniqueId(s.Doc, g.Key) is not View v || v is ViewSheet) continue;
+                if (s.Project.Sheets.Any(x => x.ViewIds.Contains(g.Key))) continue;   // vistas das pranchas: refeitas ao gerar a prancha
+                try { Annotator.Annotate(s.Doc, v, g.Select(x => x.Lot).Distinct().ToList(), c2, fmt, Annotator.Options.From(s.Settings.Annotation)); updated++; }
+                catch (Exception ex) { Logger.Error("Refazer as cotas na base nova", ex); }
+            }
+            ProjectStore.Save(s.Doc, s.Project);
+            t.Commit();
+        }
+        Ui.Info("Precisão",
+            (pick is MeasureBasis nb ? $"Base das medidas: {MeasureBases.Name(nb)}." : "") +
+            (zoneReset ? "\nFuso UTM: pelo ponto de referência." : "") +
+            (updated > 0 ? $"\n\nCotas refeitas em {updated} vista(s). Gere de novo as pranchas e os memoriais para saírem na base nova." : "\n\nGere de novo as pranchas e os memoriais para saírem na base nova."));
         return Result.Succeeded;
     }
 }

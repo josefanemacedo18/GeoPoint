@@ -129,6 +129,15 @@ public sealed class PerimeterDrawingData
     public List<(string Name, bool Testada)> Confrontantes { get; } = new();
     /// <summary>Divisa de cada trecho ("Frente", "Fundos"…), mesma ordem de <see cref="Curves"/>.</summary>
     public List<string> Lados { get; } = new();
+    /// <summary>Desenhado por azimutes e distâncias (não pelas coordenadas): os valores podem precisar de conversão do plano UTM.</summary>
+    public bool FromCourses { get; set; }
+    /// <summary>Coordenadas UTM digitadas/lidas: fuso e hemisfério do documento.</summary>
+    public int InputZone { get; set; }
+    public bool InputSouth { get; set; } = true;
+    /// <summary>Base das medidas declarada ou conferida no documento (null = não se sabe).</summary>
+    public MeasureBasis? DetectedBasis { get; set; }
+    /// <summary>Como a base foi descoberta (frase do texto ou conferência).</summary>
+    public string BasisWhy { get; set; } = "";
 }
 
 /// <summary>Desenhar perímetro: por azimutes e distâncias ou pelas coordenadas dos vértices.</summary>
@@ -155,6 +164,8 @@ public partial class PerimeterWindow : Window
     private ReadDocument? _read;
     private CertidaoData? _cert;
     private string _certPath = "";
+    /// <summary>Último texto lido (para achar a frase que diz em que plano as medidas foram calculadas).</summary>
+    private string _basisText = "";
     /// <summary>Texto que veio do documento importado (enquanto não for editado, tabela só com cabeçalho E/N).</summary>
     private string? _docCoordText;
     /// <summary>Documentos importados: o primeiro é o do desenho; os outros, de conferência.</summary>
@@ -339,6 +350,7 @@ public partial class PerimeterWindow : Window
     private void ParseText(bool quiet)
     {
         string text = Source.Text ?? "";
+        _basisText = text;
         // Coordenadas no mesmo texto: ponto de partida georreferenciado e sugestão de desenhar pelas coordenadas.
         var c = PerimeterText.ParseCoordinates(text, false, Model);
         _azCoords = c.Format == "memorial" && c.Vertices.Count >= 1 ? c : null;
@@ -620,6 +632,7 @@ public partial class PerimeterWindow : Window
         // Texto vindo do documento: tabela só com cabeçalho E/N (números soltos de protocolo, emolumentos etc. não viram vértices).
         bool fromDoc = _docCoordText is not null && text == _docCoordText;
         var t = PerimeterText.ParseCoordinates(text, fromDoc, Model, out var smartUsed);
+        _basisText = text;
         _coordDoubts = t.Doubts.ToList();
         if (smartUsed is not null) ShowReadInfo(true, smartUsed.Model, smartUsed.Evidence, smartUsed.Fixes, t.Doubts);
         else ShowReadInfo(true, t.Vertices.Count >= 3 ? (t.Format == "tabela" ? "Tabela de coordenadas" : "Memorial com coordenadas") : "", new List<string>(), new List<ReadingFix>(), new List<string>());
@@ -837,6 +850,9 @@ public partial class PerimeterWindow : Window
         {
             var row = filled[s.From];
             row.Output = _fmt.Angle(s.Azimuth) + " – " + _fmt.Distance(s.Distance) + (s.Radius is double rr ? $" (arco R={Fmt.Raw(rr, 2)})" : "");
+            // Coordenadas UTM: os valores do plano UTM também (os que saem de Pitágoras nas coordenadas).
+            if (s.GridDistance is double gdd && s.GridAzimuth is double gaz)
+                row.Output += $"  |  plano UTM: {_fmt.Angle(gaz)} – {_fmt.Distance(gdd)}";
             if (s.Matches is bool ok && s.Stated is { } st)
             {
                 row.Check = ok
@@ -850,6 +866,11 @@ public partial class PerimeterWindow : Window
         var sb = new System.Text.StringBuilder();
         sb.Append($"Vértices: {vs.Count}    Perímetro: {Fmt.N(res.Perimeter, 3)} m    ");
         sb.AppendLine(res.Closed ? $"Área: {Fmt.N(res.Area, 2)} m²" : "Polígono aberto (sem área)");
+        if (Kind == PerimeterCoordKind.Utm && res.Segments.FirstOrDefault(x => x.GridDistance > 0) is { } s0)
+        {
+            double k = s0.GridDistance!.Value / s0.Distance;
+            sb.AppendLine($"Terreno × plano UTM aqui: 100,000 m no terreno = {Fmt.N(100 * k, 3)} m no plano UTM; azimutes diferem {AngleText.FormatDms(Math.Abs(PerimeterText.AngleDiff(s0.Azimuth, s0.GridAzimuth ?? s0.Azimuth)), 0)} (convergência).");
+        }
         if (res.Checked > 0)
         {
             var checkedSegs = res.Segments.Where(s => s.Matches is not null).ToList();
@@ -1345,6 +1366,8 @@ public partial class PerimeterWindow : Window
             MessageBoxButton.YesNo, v?.Level == VerdictLevel.Divergente ? MessageBoxImage.Error : MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
     }
 
+    private static string Short(string phrase) => phrase.Length <= 110 ? phrase : phrase[..107] + "…";
+
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
         Grid.CommitEdit(DataGridEditingUnit.Row, true);
@@ -1371,6 +1394,14 @@ public partial class PerimeterWindow : Window
                 ? $"{vs[0].Name}: E {AngleText.FormatNumber(vs[0].A, 3)} N {AngleText.FormatNumber(vs[0].B, 3)} – UTM {Zone}{(South ? "S" : "N")} {GeoPoint.Core.Geodesy.Datum.Get(Datum).Name}"
                 : $"{vs[0].Name}: {AngleText.FormatDms(vs[0].A, 4)} / {AngleText.FormatDms(vs[0].B, 4)} – {GeoPoint.Core.Geodesy.Datum.Get(Datum).Name}";
             d.Summary = Result.Text;
+            if (Kind == PerimeterCoordKind.Utm) { d.InputZone = Zone; d.InputSouth = South; }
+            // Base das medidas do documento: a frase do texto ou, sem ela, a conferência das distâncias/azimutes com as coordenadas.
+            if (MeasureBases.FromText(_basisText) is { } bt) { d.DetectedBasis = bt.Basis; d.BasisWhy = $"o documento diz: \"{Short(bt.Phrase)}\""; }
+            else if (Kind == PerimeterCoordKind.Utm && MeasureBases.FromCheck(_per) is { } bc)
+            {
+                d.DetectedBasis = bc.Basis;
+                d.BasisWhy = $"{bc.Votes} de {bc.Total} medida(s) do documento batem com o {(bc.Basis == MeasureBasis.PlanoUtm ? "plano UTM" : "terreno")}";
+            }
         }
         else
         {
@@ -1388,6 +1419,8 @@ public partial class PerimeterWindow : Window
                 d.StartText = $"{v.Name}: {Fmt.Raw(v.A, 3)} / {Fmt.Raw(v.B, 3)} ({KindName(c.Kind)})";
             }
             d.Summary = Result.Text;
+            d.FromCourses = true;
+            if (MeasureBases.FromText(_basisText) is { } bt) { d.DetectedBasis = bt.Basis; d.BasisWhy = $"o documento diz: \"{Short(bt.Phrase)}\""; }
         }
         if (d.Curves.Count == 0) { Fmt.Msg("Nada para desenhar.", icon: MessageBoxImage.Warning); return; }
         if (_verdict is { Verified: false } nv) d.Summary += $"\n\nDesenhado com a sua confirmação, sem conferência completa: {nv.Headline}";

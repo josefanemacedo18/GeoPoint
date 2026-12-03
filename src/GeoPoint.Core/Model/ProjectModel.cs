@@ -502,6 +502,25 @@ public sealed class GeoReferenceRecord
     public bool NorthConfirmed { get; set; }
 }
 
+/// <summary>
+/// Base das medidas do projeto: em que plano saem as distâncias, os azimutes e a área (cotas do desenho, pranchas, quadros, memorial,
+/// planilha, Google Earth). Definida pelo documento de origem (coordenadas UTM de cartório e prefeitura = plano UTM; SIGEF/SGL e
+/// levantamento topográfico = terreno) ou pelo usuário. Sem definir, vale o que estiver nas Configurações do memorial.
+/// </summary>
+public sealed class MeasureRecord
+{
+    public bool Definida { get; set; }
+    public GeoPoint.Core.Settings.AzimuthType Azimute { get; set; } = GeoPoint.Core.Settings.AzimuthType.TrueLocal;
+    public GeoPoint.Core.Settings.DistanceType Distancia { get; set; } = GeoPoint.Core.Settings.DistanceType.Horizontal;
+    public GeoPoint.Core.Settings.AreaType Area { get; set; } = GeoPoint.Core.Settings.AreaType.Local;
+    /// <summary>Fuso UTM fixo do projeto (0 = pelo ponto de referência): o do documento das coordenadas.</summary>
+    public int FusoUtm { get; set; }
+    public bool FusoSul { get; set; } = true;
+    /// <summary>De onde veio a escolha (ex.: "detectada no documento: distâncias no plano UTM").</summary>
+    public string Origem { get; set; } = "";
+    public DateTime? DefinidaEm { get; set; }
+}
+
 /// <summary>Um proprietário (nome e CPF/CNPJ).</summary>
 public sealed class OwnerRecord
 {
@@ -863,6 +882,8 @@ public sealed class ParcelProject
     public int SchemaVersion { get; set; } = 1;
     public GeoReferenceRecord Reference { get; set; } = new();
     public SharedFrame Frame { get; set; } = new();
+    /// <summary>Base das medidas do projeto (UTM, terreno ou elipsoide) e fuso UTM fixo: a mesma em todas as saídas.</summary>
+    public MeasureRecord Medidas { get; set; } = new();
     public ProjectInfo Info { get; set; } = new();
     /// <summary>Lotes de todas as fases (use <see cref="PhaseLots"/> para os da fase ativa).</summary>
     public List<LotRecord> Lots { get; set; } = new();

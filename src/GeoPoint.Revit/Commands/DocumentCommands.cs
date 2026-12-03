@@ -68,7 +68,7 @@ public sealed class CmdMemorial : CommandBase
         var w = new MemorialWindow(s.Project, s.Settings, ctx, pre, s.MainWindow, kind, operation);
         if (Ui.ShowDialog(w, s.MainWindow) != true) return Result.Cancelled;
         try { s.SaveSettings(); } catch (Exception ex) { Logger.Error("Configurações", ex); }
-        if (w.InfoChanged) s.SaveProject("GeoPoint: dados do imóvel");
+        if (w.InfoChanged || w.MeasuresChanged) s.SaveProject(w.InfoChanged ? "GeoPoint: dados do imóvel" : "GeoPoint: base das medidas");
 
         var m = s.Settings.Memorial;
         if (m.CoordinateSystems.Any(c => c.Kind != CrsKind.ProjectLocal) && !GeorefGuard.Confirm(s, "O memorial"))

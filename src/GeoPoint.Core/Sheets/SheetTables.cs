@@ -90,8 +90,8 @@ public sealed class SheetTable
             var s = rep.Segments[i];
             var c = ctx.Coords.ToCrs(v.Internal, ctx.Coords.HasGeoreference ? def : CrsDef.ProjectLocalDef());
             var (a, b) = c is { } cc ? fmt.Columns(cc, ctx.Coords.HasGeoreference ? def : CrsDef.ProjectLocalDef()) : ("–", "–");
-            string dist = s.IsArc ? $"{fmt.DistanceValue(s.LengthHorizontal)} (R={fmt.DistanceValue(s.Radius ?? 0)})" : fmt.DistanceValue(s.LengthHorizontal);
-            t.Rows.Add(new[] { v.Name, s.To.Name, fmt.Angle(s.AzimuthTrue), dist, a, b });
+            string dist = s.IsArc ? $"{fmt.DistanceValue(s.Dist)} (R={fmt.DistanceValue(s.Radius ?? 0)})" : fmt.DistanceValue(s.Dist);
+            t.Rows.Add(new[] { v.Name, s.To.Name, fmt.Angle(s.Az), dist, a, b });
         }
         // MGRS: uma coluna de coordenada só.
         if (tb.Length == 0 && def.Kind == CrsKind.Utm && ctx.Coords.HasGeoreference)
@@ -118,11 +118,11 @@ public sealed class SheetTable
         {
             LotReport? r = null;
             try { r = ctx.Report(l); } catch { }
-            total += r?.AreaLocal ?? 0;
+            total += r?.AreaShown ?? 0;
             string owner = ctx.Project.EffectiveOwner(l);
             if (owner.Length > 40) owner = owner[..39] + "…";
             if (l.IsRemanescente) t.BoldRows.Add(t.Rows.Count);
-            string area = r is null ? "–" : fmt.Number(r.AreaLocal, fmt.F.AreaDecimals), per = r is null ? "–" : fmt.DistanceValue(r.PerimeterLocal);
+            string area = r is null ? "–" : fmt.Number(r.AreaShown, fmt.F.AreaDecimals), per = r is null ? "–" : fmt.DistanceValue(r.PerimeterShown);
             string m = ctx.Project.EffectiveMatricula(l);
             t.Rows.Add(mat ? new[] { l.DisplayName, m.Length > 0 ? m : "–", area, per, owner } : new[] { l.DisplayName, area, per, owner });
         }

@@ -59,8 +59,8 @@ public static class CoordinateTableBuilder
                 row.Add(a); if (!one) row.Add(b);
             }
             row.Add($"{s.From.Name} – {s.To.Name}");
-            row.Add(fmt.Angle(s.AzimuthTrue));
-            row.Add(s.IsArc ? $"D={fmt.DistanceValue(s.LengthHorizontal)} R={fmt.DistanceValue(s.Radius ?? 0)}" : fmt.DistanceValue(s.LengthHorizontal));
+            row.Add(fmt.Angle(s.Az));
+            row.Add(s.IsArc ? $"D={fmt.DistanceValue(s.Dist)} R={fmt.DistanceValue(s.Radius ?? 0)}" : fmt.DistanceValue(s.Dist));
             row.Add(string.IsNullOrWhiteSpace(s.Confrontante) ? "–" : s.Confrontante);
             rows.Add(row);
         }
@@ -97,7 +97,7 @@ public static class CoordinateTableBuilder
             var o = new TextNoteOptions(typeId) { HorizontalAlignment = al };
             TextNote.Create(doc, view.Id, new XYZ(cx, cy + RevitStyles.HalfHeightMm(textMm) / 304.8, 0), t, o);
         }
-        string title = $"QUADRO DE COORDENADAS – {lot.DisplayName.ToUpperInvariant()}  (Área: {fmt.Area(rep.AreaLocal)} – Perímetro: {fmt.Distance(rep.PerimeterLocal)})";
+        string title = $"QUADRO DE COORDENADAS – {lot.DisplayName.ToUpperInvariant()}  (Área: {fmt.Area(rep.AreaShown)} – Perímetro: {fmt.Distance(rep.PerimeterShown)})";
         Text(totalW / 2, -rowH / 2, title, HorizontalTextAlignment.Center);
         x = 0;
         for (int c = 0; c < cols; c++)
@@ -195,8 +195,8 @@ public static class NativeElements
         S("GP_Matricula", lot.Matricula);
         S("GP_Proprietario", lot.Proprietario);
         S("GP_Id", lot.Id);
-        D("GP_Area", rep.AreaLocal / RvtUnits.SqFtToSqM);
-        D("GP_Perimetro", rep.PerimeterLocal / RvtUnits.FtToM);
+        D("GP_Area", rep.AreaShown / RvtUnits.SqFtToSqM);
+        D("GP_Perimetro", rep.PerimeterShown / RvtUnits.FtToM);
         D("GP_Testada", rep.Testada / RvtUnits.FtToM);
         D("GP_AreaLiquida", rep.AreaLiquida / RvtUnits.SqFtToSqM);
     }

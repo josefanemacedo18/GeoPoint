@@ -16,8 +16,12 @@ public sealed class CoordinateService
     private readonly GeodeticCoord _origin;
     private readonly Dictionary<(int, int, int), TransverseMercator> _tmCache = new();
 
-    public CoordinateService(GeoReferenceRecord reference, SharedFrame frame)
+    private readonly UtmZone? _fixedZone;
+
+    /// <param name="fixedZone">Fuso UTM fixo do projeto (o do documento das coordenadas); null = pelo ponto de referência.</param>
+    public CoordinateService(GeoReferenceRecord reference, SharedFrame frame, UtmZone? fixedZone = null)
     {
+        _fixedZone = fixedZone;
         _ref = reference;
         _frame = frame;
         _origin = new GeodeticCoord(reference.Lat, reference.Lon, reference.Height);
@@ -35,7 +39,8 @@ public sealed class CoordinateService
 
     public GeodeticCoord Origin => _origin;
 
-    public UtmZone? AutoZone => _ref.IsSet ? UtmZone.FromLonLat(_ref.Lon, _ref.Lat) : null;
+    /// <summary>Fuso UTM do projeto: o fixado (documento das coordenadas) ou o do ponto de referência.</summary>
+    public UtmZone? AutoZone => _fixedZone ?? (_ref.IsSet ? UtmZone.FromLonLat(_ref.Lon, _ref.Lat) : null);
 
     /// <summary>Plano local orientado (leste, norte) relativo ao ponto de referência.</summary>
     public Vec2 ToEnu(Vec2 internalM) => (internalM - Anchor).Rotate(Rotation);

@@ -19,7 +19,7 @@ public sealed class SetbackRow : Notify
         Curve = s.Curve;
         Mid = s.Curve.Mid;
         Segmento = $"{s.From.Name} – {s.To.Name}";
-        Distancia = fmt.DistanceValue(s.LengthHorizontal);
+        Distancia = fmt.DistanceValue(s.Dist);
         Confrontante = s.Confrontante;
         Tipo = tipo;
         _recuo = recuo is double r ? Fmt.Raw(r, 3) : "";

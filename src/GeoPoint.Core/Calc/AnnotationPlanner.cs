@@ -332,7 +332,7 @@ public static class AnnotationPlanner
                 if (o.LabelOf is not null) label = o.LabelOf(rep).Trim();
                 else
                 {
-                    label = $"{(rep.Lot.IsRemanescente ? rep.Lot.DisplayName.ToUpperInvariant() : rep.Lot.DisplayName)}\n{fmt.Area(rep.AreaLocal)}";
+                    label = $"{(rep.Lot.IsRemanescente ? rep.Lot.DisplayName.ToUpperInvariant() : rep.Lot.DisplayName)}\n{fmt.Area(rep.AreaShown)}";
                     string owner = o.OwnerOf?.Invoke(rep.Lot)?.Trim() ?? "";
                     if (owner.Length > 0) label += "\nProp.: " + (owner.Length > 42 ? owner[..41] + "…" : owner);
                 }
@@ -620,13 +620,13 @@ public static class AnnotationPlanner
     {
         string owner = rep.Lot.Id;
         string dist = EdgeDistance(s, fmt);
-        string full = o.EdgeAngle ? $"{dist} / AZ= {fmt.Angle(s.AzimuthTrue)}" : dist;
+        string full = o.EdgeAngle ? $"{dist} / AZ= {fmt.Angle(s.Az)}" : dist;
         double len = s.Curve.Length;
         bool fits = TextWidth(full, o.TextM) + 2 * o.PadM <= len * 0.95;
         // Cotas completas: não cabe numa linha → tenta em duas linhas junto da divisa (distância em cima, azimute embaixo);
         // não cabe nem assim → chamada para um espaço vazio (nunca perde o azimute).
         if (o.CompleteEdges && !fits)
-            return o.EdgeAngle && PlaceEdgeTwoLines(plan, cx, rep, s, key, dist, $"AZ= {fmt.Angle(s.AzimuthTrue)}", o, blockSide);
+            return o.EdgeAngle && PlaceEdgeTwoLines(plan, cx, rep, s, key, dist, $"AZ= {fmt.Angle(s.Az)}", o, blockSide);
         // Compacto: divisa curta só com a distância (o azimute continua no memorial e no quadro de coordenadas).
         string text = fits ? full : dist;
         double w = TextWidth(text, o.TextM) / 2 + o.PadM;
@@ -712,7 +712,7 @@ public static class AnnotationPlanner
     }
 
     private static string EdgeDistance(SegmentReport s, ValueFormatter fmt) =>
-        s.IsArc ? $"D={fmt.Distance(s.LengthHorizontal)} R={fmt.Distance(s.Radius ?? 0)}" : fmt.Distance(s.LengthHorizontal);
+        s.IsArc ? $"D={fmt.Distance(s.Dist)} R={fmt.Distance(s.Radius ?? 0)}" : fmt.Distance(s.Dist);
 
     /// <summary>
     /// Cota com linha de chamada: distância e azimute em duas linhas, na horizontal da vista, num espaço VAZIO perto da divisa
@@ -726,7 +726,7 @@ public static class AnnotationPlanner
     {
         string owner = rep.Lot.Id;
         string dist = EdgeDistance(s, fmt);
-        var lines = o.EdgeAngle ? new[] { dist, $"AZ= {fmt.Angle(s.AzimuthTrue)}" } : new[] { dist };
+        var lines = o.EdgeAngle ? new[] { dist, $"AZ= {fmt.Angle(s.Az)}" } : new[] { dist };
         double hw = lines.Max(l => TextWidth(l, o.TextM)) / 2 + o.PadM;
         double hh = lines.Length * o.TextM * o.LineFactor / 2 + o.PadM;
         // Distância e azimute nunca sobre a área hachurada: o bloco vai para um espaço vazio FORA dos lotes.

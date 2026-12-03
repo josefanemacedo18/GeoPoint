@@ -147,7 +147,7 @@ public partial class DesmembramentoWindow : Window
         try
         {
             var rep = _ctx.Report(parent);
-            var edges = rep.Segments.Select(s => new EdgeChoice($"{s.From.Name} – {s.To.Name} · {_fmt.Distance(s.LengthHorizontal)}{(s.Testada ? " · testada" : "")}", s.Curve, s.Testada)).ToList();
+            var edges = rep.Segments.Select(s => new EdgeChoice($"{s.From.Name} – {s.To.Name} · {_fmt.Distance(s.Dist)}{(s.Testada ? " · testada" : "")}", s.Curve, s.Testada)).ToList();
             FrontBox.ItemsSource = edges;
             ParBox.ItemsSource = edges;
             FrontBox.SelectedIndex = keepIndexes && _st.FrontIndex >= 0 && _st.FrontIndex < edges.Count ? _st.FrontIndex

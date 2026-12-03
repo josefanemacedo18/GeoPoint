@@ -45,8 +45,8 @@ public sealed class SegmentRow : Notify
         Mid = s.Curve.Mid;
         Segmento = $"{s.From.Name} – {s.To.Name}";
         Tipo = s.IsArc ? "Arco" : "Reta";
-        Comprimento = fmt.DistanceValue(s.LengthHorizontal);
-        Azimute = fmt.Angle(s.AzimuthTrue);
+        Comprimento = fmt.DistanceValue(s.Dist);
+        Azimute = fmt.Angle(s.Az);
         var info = ProjectContext.FindInfo(lot, Mid);
         _confrontante = info?.Confrontante ?? "";
         _testada = info?.Testada == true;
@@ -276,15 +276,15 @@ public partial class LotManagerWindow : Window
 
         var parts = new List<string>
         {
-            $"Área: {_fmt.Area(rep.AreaLocal)}",
-            $"Perímetro: {_fmt.Distance(rep.PerimeterLocal)}",
+            $"Área: {_fmt.Area(rep.AreaShown)}",
+            $"Perímetro: {_fmt.Distance(rep.PerimeterShown)}",
         };
         if (rep.AreaUtm is double au) parts.Add($"Área UTM: {_fmt.AreaM2(au)}");
         if (rep.Testada > 0) parts.Add($"Testada: {_fmt.Distance(rep.Testada)}");
         if (rep.AreaDeducoes > 0) parts.Add($"Área líquida: {_fmt.AreaM2(rep.AreaLiquida)}");
         if (_current.AreaEdificavel is double ae) parts.Add($"Área edificável: {_fmt.AreaM2(ae)}");
         if (_current.AreaSuperficial is double asup) parts.Add($"Área superficial: {_fmt.AreaM2(asup)}");
-        if (_current.AreaTitulo is double t && t > 0) parts.Add($"Diferença p/ título: {Fmt.N(rep.AreaLocal - t, 2)} m² ({Fmt.N((rep.AreaLocal - t) / t * 100, 2)}%)");
+        if (_current.AreaTitulo is double t && t > 0) parts.Add($"Diferença p/ título: {Fmt.N(rep.AreaShown - t, 2)} m² ({Fmt.N((rep.AreaShown - t) / t * 100, 2)}%)");
         Measures.Text = string.Join("   •   ", parts);
         SegGrid.ItemsSource = rep.Segments.Select(s => new SegmentRow(_current, _project, s, _fmt)).ToList();
     }

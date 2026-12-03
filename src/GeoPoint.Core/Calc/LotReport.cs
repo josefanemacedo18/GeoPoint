@@ -59,6 +59,13 @@ public sealed class SegmentReport
     /// <summary>Normal externa da divisa (no desenho).</summary>
     public Vec2 OutwardNormal { get; set; }
 
+    /// <summary>Distância (desenvolvimento, nos arcos) na base das medidas do projeto – a que aparece em tudo.</summary>
+    public double Dist { get; set; }
+    /// <summary>Corda na base das medidas do projeto.</summary>
+    public double DistChord { get; set; }
+    /// <summary>Azimute na base das medidas do projeto.</summary>
+    public double Az { get; set; }
+
     public double Azimuth(AzimuthType t) => t switch
     {
         AzimuthType.GridUtm => AzimuthGrid ?? AzimuthTrue,
@@ -98,7 +105,8 @@ public sealed class LotReport
 
     public double AreaDeducoes { get; set; }
     public List<(LotRecord Lot, double Area)> Deducoes { get; } = new();
-    public double AreaLiquida => AreaLocal - AreaDeducoes;
+    /// <summary>Área líquida (descontos na mesma base da área mostrada).</summary>
+    public double AreaLiquida => AreaShown - (AreaLocal > 0 ? AreaDeducoes * AreaShown / AreaLocal : AreaDeducoes);
 
     public UtmZone? Zone { get; set; }
     public double? MeanScale { get; set; }
@@ -106,6 +114,9 @@ public sealed class LotReport
 
     public List<string> Warnings { get; } = new();
 
+    /// <summary>Área e perímetro na base das medidas do projeto – os que aparecem em tudo.</summary>
+    public double AreaShown { get; set; }
+    public double PerimeterShown { get; set; }
     public double Area(AreaType t) => t == AreaType.Utm ? AreaUtm ?? AreaLocal : AreaLocal;
     public double Perimeter(DistanceType t) => t switch
     {
@@ -128,12 +139,26 @@ public sealed class ProjectContext
     {
         Project = project;
         Settings = settings;
-        Coords = new CoordinateService(project.Reference, project.Frame);
+        project.Medidas ??= new MeasureRecord();
+        // Base das medidas do projeto: vale em tudo (memorial, pranchas, cotas, planilha). O fuso do documento fica fixo.
+        if (project.Medidas.Definida)
+        {
+            settings.Memorial.AzimuthType = project.Medidas.Azimute;
+            settings.Memorial.DistanceType = project.Medidas.Distancia;
+            settings.Memorial.AreaType = project.Medidas.Area;
+        }
+        Coords = new CoordinateService(project.Reference, project.Frame,
+            project.Medidas.FusoUtm is >= 1 and <= 60 ? new UtmZone(project.Medidas.FusoUtm, project.Medidas.FusoSul) : null);
     }
 
     public ParcelProject Project { get; }
     public GeoPointSettings Settings { get; }
     public CoordinateService Coords { get; }
+
+    /// <summary>Tipos de azimute, distância e área de todas as saídas (a base das medidas do projeto).</summary>
+    public AzimuthType AzType => Settings.Memorial.AzimuthType;
+    public DistanceType DistType => Settings.Memorial.DistanceType;
+    public AreaType AreaKind => Settings.Memorial.AreaType;
 
     public RuleProfile? Rules => Settings.FindProfile(Project.Info.RuleProfileName);
 
@@ -424,6 +449,9 @@ public sealed class ProjectContext
                 Recuo = info?.Recuo,
                 OutwardNormal = OutwardNormal(curve, clockwise),
             };
+            seg.Dist = seg.Length(DistType);
+            seg.DistChord = seg.Chord(DistType);
+            seg.Az = seg.Azimuth(AzType);
             ResolveConfrontante(lot, seg, info);
             rep.Segments.Add(seg);
             perim += len;
@@ -440,6 +468,8 @@ public sealed class ProjectContext
             rep.AreaUtm = UtmArea(region, utmDef);
         }
         rep.Testada = testada;
+        rep.AreaShown = rep.Area(AreaKind);
+        rep.PerimeterShown = rep.Perimeter(DistType);
 
         // Descontos (APP, servidões etc. sobrepostos ao lote).
         if (!LotUseInfo.IsDeduction(lot.Uso))

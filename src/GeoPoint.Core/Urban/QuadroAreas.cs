@@ -55,7 +55,7 @@ public sealed class QuadroAreas
             foreach (var (d, _) in reports[l.Id].Deducoes) deductionInside.Add(d.Id);
 
         var gleba = lots.Where(l => l.Uso == LotUse.Gleba).ToList();
-        if (gleba.Count > 0) q.AreaGleba = gleba.Sum(g => reports[g.Id].AreaLocal);
+        if (gleba.Count > 0) q.AreaGleba = gleba.Sum(g => reports[g.Id].AreaShown);
 
         foreach (var uso in LotUseInfo.All)
         {
@@ -65,7 +65,7 @@ public sealed class QuadroAreas
             q.Categorias.Add(new QuadroLinha
             {
                 Categoria = LotUseInfo.Label(uso), Uso = uso, Quantidade = sel.Count,
-                Area = sel.Sum(l => reports[l.Id].AreaLocal),
+                Area = sel.Sum(l => reports[l.Id].AreaShown),
             });
         }
         q.AreaTotal = q.Categorias.Sum(c => c.Area);
@@ -86,9 +86,9 @@ public sealed class QuadroAreas
             double? constr = rules is { CoeficienteAproveitamentoMax: > 0 } ? r.AreaLiquida * rules.CoeficienteAproveitamentoMax : null;
             var line = new LoteLinha
             {
-                Lot = l, Area = r.AreaLocal, Perimetro = r.PerimeterLocal, Testada = r.Testada, AreaLiquida = r.AreaLiquida,
+                Lot = l, Area = r.AreaShown, Perimetro = r.PerimeterShown, Testada = r.Testada, AreaLiquida = r.AreaLiquida,
                 AreaEdificavel = l.AreaEdificavel, ProjecaoMaxima = proj, AreaConstruidaMaxima = constr,
-                AreaTitulo = l.AreaTitulo, DiferencaTitulo = l.AreaTitulo is double t ? r.AreaLocal - t : null,
+                AreaTitulo = l.AreaTitulo, DiferencaTitulo = l.AreaTitulo is double t ? r.AreaShown - t : null,
             };
             if (rules is not null) RuleChecker.CheckLot(line, r, rules, ctx.Project.Info.TipoImovel);
             line.Situacao = line.Problemas.Count == 0 ? "OK" : "Verificar";
@@ -123,8 +123,8 @@ public static class RuleChecker
         var l = line.Lot;
         if (l.Uso == LotUse.Lote)
         {
-            if (rules.AreaMinimaLote > 0 && r.AreaLocal + 1e-9 < rules.AreaMinimaLote)
-                line.Problemas.Add($"Área {r.AreaLocal:0.00} m² menor que o mínimo ({rules.AreaMinimaLote:0.##} m²).");
+            if (rules.AreaMinimaLote > 0 && r.AreaShown + 1e-9 < rules.AreaMinimaLote)
+                line.Problemas.Add($"Área {r.AreaShown:0.00} m² menor que o mínimo ({rules.AreaMinimaLote:0.##} m²).");
             if (rules.TestadaMinima > 0)
             {
                 if (r.Testada <= 0) line.Problemas.Add("Testada não definida (marque as divisas de frente).");
@@ -132,12 +132,12 @@ public static class RuleChecker
                     line.Problemas.Add($"Testada {r.Testada:0.00} m menor que o mínimo ({rules.TestadaMinima:0.##} m).");
             }
             if (rules.FracaoMinimaRuralHa > 0 && string.Equals(tipoImovel, "Rural", StringComparison.OrdinalIgnoreCase) &&
-                r.AreaLocal / 10000.0 + 1e-12 < rules.FracaoMinimaRuralHa)
-                line.Problemas.Add($"Área {r.AreaLocal / 10000.0:0.0000} ha menor que a fração mínima ({rules.FracaoMinimaRuralHa:0.####} ha).");
+                r.AreaShown / 10000.0 + 1e-12 < rules.FracaoMinimaRuralHa)
+                line.Problemas.Add($"Área {r.AreaShown / 10000.0:0.0000} ha menor que a fração mínima ({rules.FracaoMinimaRuralHa:0.####} ha).");
         }
         if (l.AreaTitulo is double t && t > 0 && rules.ToleranciaAreaTitulo > 0)
         {
-            double pct = Math.Abs(r.AreaLocal - t) / t * 100;
+            double pct = Math.Abs(r.AreaShown - t) / t * 100;
             if (pct > rules.ToleranciaAreaTitulo)
                 line.Problemas.Add($"Diferença de {pct:0.00}% em relação à área do título ({t:0.00} m²), acima da tolerância de {rules.ToleranciaAreaTitulo:0.##}%.");
         }

@@ -23,6 +23,36 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.16 – precisão de coordenadas, distâncias e azimutes
+
+**O problema:** as mesmas coordenadas dão distâncias e azimutes diferentes conforme o plano em que são calculados.
+- **Plano UTM:** é o que sai de Pitágoras direto nas coordenadas UTM, como fazem cartório, prefeitura, planilhas e CAD em UTM. A distância inclui o fator de escala da projeção, e o azimute é de quadrícula.
+- **Terreno / SGL:** é a distância horizontal real com azimute verdadeiro, usada pelo SIGEF e no levantamento topográfico.
+
+Em Porto Franco/MA, a diferença é de cerca de **5 cm a cada 100 m** e de **0°16′** nos azimutes. Perto da borda do fuso pode passar de 10 cm a cada 100 m.
+
+Até a 1.15, o desenho e as cotas saíam sempre no terreno, por isso as distâncias não batiam com as do documento.
+
+**O que mudou**
+- **Base das medidas do projeto:** é uma só e vale em tudo: cotas do desenho, pranchas (cotas, quadro de coordenadas, quadro de áreas, rótulos), memorial, anuência, planilha, Google Earth/QGIS, Gerenciar Lotes e parâmetros do Revit. As opções são **Plano UTM**, **Terreno / SGL** ou **Elipsoide**. O desenho fica sempre no tamanho do terreno; só os números seguem a base.
+- **Detecção automática no Desenhar Perímetro:**
+  - Se o documento diz em que plano calculou ("…calculados no plano de projeção UTM", "…no SGL", "azimutes planos"), o projeto passa a usar essa base.
+  - Se não diz, o plugin confere as distâncias e os azimutes escritos com as coordenadas e vê com qual plano eles batem.
+  - Se não há nada para conferir (só coordenadas UTM), o plugin pergunta, mostrando a diferença no seu local.
+- **Fuso UTM do documento fica fixo:** as coordenadas UTM de saída saem no mesmo fuso das que você recebeu, mesmo com o imóvel perto da divisa entre fusos.
+- **Memorial só com azimutes e distâncias do plano UTM:** o desenho converte os valores para o terreno (convergência e fator de escala). Assim o contorno cai nas coordenadas certas, e as cotas mostram os valores do documento.
+- **"Na posição das coordenadas":** cada vértice é posicionado pela conversão geodésica exata, sem erro acumulado longe do ponto de referência.
+- **Na janela do Desenhar Perímetro:** cada trecho mostra os valores do terreno e os do plano UTM, além da diferença entre os dois planos naquele local.
+- **Novo botão Precisão** (painel Georreferência):
+  - mostra a base atual e de onde ela veio;
+  - mostra o fuso, o fator de escala, a convergência e a altitude;
+  - mostra quanto 100 m no terreno valem no plano UTM;
+  - troca a base e refaz as cotas das vistas.
+- A escolha feita na janela do **Memorial** também passa a valer para o projeto inteiro.
+- **Precisão conferida nos testes:** ida e volta UTM → desenho → UTM abaixo de 1 mm, inclusive a 3 km do ponto de referência.
+
+> Dica: informe a **altitude** em *Definir Referência*. No terreno, cada 100 m de altitude muda a distância em cerca de 1,6 mm a cada 100 m.
+
 ## Novidades da versão 1.15 – transição de fases nos desenhos
 
 Cada fase mostra a **sua** situação: nem o que ainda não existia, nem o que deixou de existir.

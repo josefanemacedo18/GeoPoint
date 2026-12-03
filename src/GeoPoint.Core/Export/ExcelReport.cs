@@ -30,14 +30,14 @@ public static class ExcelReport
             q.AddRow(lot.Nome, lot.Quadra, LotUseInfo.Label(lot.Uso),
                 new XlCell(r.AreaLocal, XlStyle.Num2),
                 r.AreaUtm is double au ? new XlCell(au, XlStyle.Num2) : new XlCell("–"),
-                new XlCell(r.AreaLocal / 10000, XlStyle.Num4),
-                new XlCell(r.PerimeterLocal, XlStyle.Num2),
+                new XlCell(r.AreaShown / 10000, XlStyle.Num4),
+                new XlCell(r.PerimeterShown, XlStyle.Num2),
                 new XlCell(r.Testada, XlStyle.Num2),
                 new XlCell(r.AreaLiquida, XlStyle.Num2),
                 lot.AreaEdificavel is double ae ? new XlCell(ae, XlStyle.Num2) : new XlCell("–"),
                 lot.AreaSuperficial is double asup ? new XlCell(asup, XlStyle.Num2) : new XlCell("–"),
                 lot.AreaTitulo is double at ? new XlCell(at, XlStyle.Num2) : new XlCell("–"),
-                lot.AreaTitulo is double at2 ? new XlCell(r.AreaLocal - at2, XlStyle.Num2) : new XlCell("–"),
+                lot.AreaTitulo is double at2 ? new XlCell(r.AreaShown - at2, XlStyle.Num2) : new XlCell("–"),
                 ctx.Project.EffectiveMatricula(lot), ctx.Project.EffectiveOwner(lot),
                 line is null ? (lot.Status == LotStatus.Arquivado ? "Arquivado" : "") : (line.Problemas.Count == 0 ? "OK" : string.Join(" | ", line.Problemas)));
         }

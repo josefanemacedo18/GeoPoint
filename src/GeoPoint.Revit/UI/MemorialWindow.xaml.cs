@@ -13,6 +13,8 @@ namespace GeoPoint.Revit.UI;
 public partial class MemorialWindow : Window
 {
     private readonly ParcelProject _project;
+    /// <summary>A base das medidas do projeto mudou nesta janela (o projeto precisa ser gravado).</summary>
+    public bool MeasuresChanged { get; private set; }
     private readonly GeoPointSettings _settings;
     private readonly List<LotRow> _rows;
     private readonly List<CrsChoice> _primary;
@@ -29,7 +31,7 @@ public partial class MemorialWindow : Window
         _rows = ProjectContext.SortLots(project.ActiveLots).Select(l =>
         {
             int missing = 0; double area = 0;
-            try { var r = ctx.Report(l); area = r.AreaLocal; missing = r.Segments.Count(s => string.IsNullOrWhiteSpace(s.Confrontante)); } catch { }
+            try { var r = ctx.Report(l); area = r.AreaShown; missing = r.Segments.Count(s => string.IsNullOrWhiteSpace(s.Confrontante)); } catch { }
             return new LotRow(l, area, missing > 0 ? $"{missing} divisa(s) sem confrontante" : "") { Selected = preselect.Contains(l.Id) };
         }).ToList();
         if (!_rows.Any(r => r.Selected) && _rows.Count == 1) _rows[0].Selected = true;
@@ -159,6 +161,20 @@ public partial class MemorialWindow : Window
         m.AzimuthType = (AzimuthType)Math.Max(0, AzTypeBox.SelectedIndex);
         m.DistanceType = (DistanceType)Math.Max(0, DistTypeBox.SelectedIndex);
         m.AreaType = (AreaType)Math.Max(0, AreaTypeBox.SelectedIndex);
+        // A base escolhida aqui vale para o projeto inteiro (cotas, pranchas, quadros), não só para o memorial.
+        var pm = _project.Medidas;
+        if (!pm.Definida || pm.Azimute != m.AzimuthType || pm.Distancia != m.DistanceType || pm.Area != m.AreaType)
+        {
+            bool changed = pm.Definida || m.AzimuthType != AzimuthType.TrueLocal || m.DistanceType != DistanceType.Horizontal || m.AreaType != AreaType.Local;
+            if (changed)
+            {
+                pm.Definida = true;
+                pm.Azimute = m.AzimuthType; pm.Distancia = m.DistanceType; pm.Area = m.AreaType;
+                pm.Origem = "escolhida na janela do memorial";
+                pm.DefinidaEm = DateTime.Now;
+                MeasuresChanged = true;
+            }
+        }
         _settings.Format.AreaUnit = (AreaUnit)Math.Max(0, AreaUnitBox.SelectedIndex);
         _settings.Naming.Clockwise = DirectionBox.SelectedIndex != 1;
         _settings.Naming.VertexPrefix = Prefix.Text;

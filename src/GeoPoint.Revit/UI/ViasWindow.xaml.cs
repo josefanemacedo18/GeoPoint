@@ -33,7 +33,7 @@ public sealed class FrontRow : Notify
         Mid = s.Curve.Mid;
         Lote = lot.DisplayName;
         Divisa = $"{s.From.Name} – {s.To.Name}";
-        Comprimento = fmt.DistanceValue(s.LengthHorizontal);
+        Comprimento = fmt.DistanceValue(s.Dist);
         Atual = s.Confrontante;
         var info = ProjectContext.FindInfo(lot, Mid);
         _viaId = info?.Tipo == ConfrontanteTipo.Via ? info.ViaId : "";

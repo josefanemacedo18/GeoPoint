@@ -50,8 +50,8 @@ public static class LotLabels
             string m = project.EffectiveMatricula(lot);
             if (!string.IsNullOrWhiteSpace(m)) lines.Add("MATRÍCULA: " + m.Trim());
         }
-        if (area) lines.Add("ÁREA = " + fmt.Area(rep.AreaLocal));
-        if (perimeter) lines.Add("PERÍMETRO = " + fmt.Distance(rep.PerimeterLocal));
+        if (area) lines.Add("ÁREA = " + fmt.Area(rep.AreaShown));
+        if (perimeter) lines.Add("PERÍMETRO = " + fmt.Distance(rep.PerimeterShown));
         // Tudo desligado: fica a identificação (o lote precisa de algum rótulo).
         if (lines.Count == 0) lines.Add(lot.DisplayName);
         return string.Join("\n", lines);
