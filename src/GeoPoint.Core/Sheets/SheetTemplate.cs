@@ -172,25 +172,9 @@ public sealed class SheetTemplate
     }
 
     /// <summary>
-    /// Blocos como saem na folha: o bloco do escritório vazio (sem logomarca nem nome) não aparece e o espaço dele vai para a imagem de
-    /// localização, quando os dois estão na mesma coluna, um encostado no outro.
+    /// Blocos como saem na folha (os visíveis). O bloco do escritório fica sempre, mesmo vazio: é o lugar da logomarca.
     /// </summary>
-    public List<SheetBlock> LayoutBlocks()
-    {
-        var list = Blocks.Where(b => b.Visible).Select(b => b.Clone()).ToList();
-        if (!OfficeBlockEmpty()) return list;
-        var office = list.First(b => b.Kind == SheetBlockKind.Escritorio);
-        list.Remove(office);
-        var croqui = list.FirstOrDefault(b => b.Kind == SheetBlockKind.Croqui);
-        if (croqui is not null && Math.Abs(croqui.X - office.X) < 0.5 && Math.Abs(croqui.W - office.W) < 0.5)
-        {
-            double gapAbove = croqui.Y - (office.Y + office.H);    // croqui acima do escritório
-            double gapBelow = office.Y - (croqui.Y + croqui.H);    // croqui abaixo
-            if (gapAbove >= -0.5 && gapAbove <= 6) { croqui.H += croqui.Y - office.Y; croqui.Y = office.Y; }
-            else if (gapBelow >= -0.5 && gapBelow <= 6) croqui.H = office.Y + office.H - croqui.Y;
-        }
-        return list;
-    }
+    public List<SheetBlock> LayoutBlocks() => Blocks.Where(b => b.Visible).Select(b => b.Clone()).ToList();
 
     public SheetTemplate Clone() =>
         JsonSerializer.Deserialize<SheetTemplate>(JsonSerializer.Serialize(this, JsonOptions.Default), JsonOptions.Default)!;

@@ -157,16 +157,15 @@ public class LogoTests
         var t = SheetTemplate.Default();
         var esc = t.Block(SheetBlockKind.Escritorio)!.Rect;
         bool Inside(PaperRect r) => r.X0 >= esc.X0 - 1e-6 && r.X1 <= esc.X1 + 1e-6 && r.Y0 >= esc.Y0 - 1e-6 && r.Y1 <= esc.Y1 + 1e-6;
-        // Sem logomarca e sem nome do escritório (1.13): o bloco não aparece e o espaço vai para a imagem de localização.
-        Assert.True(t.OfficeBlockEmpty());
+        // Sem logomarca: o bloco continua (é o lugar da logomarca); na prévia aparece o aviso, no Revit o espaço fica em branco.
         var prev = SheetRenderer.Render(new SheetRenderInput { Template = t, Content = SheetContent.Sample(), Placeholders = true });
-        Assert.DoesNotContain(prev, x => x is PText { Text: "(logomarca do escritório)" });
-        var croqui = SheetRenderer.CroquiRect(t)!.Value;
-        Assert.True(croqui.Y0 <= esc.Y0 + 1.3, "a imagem de localização ocupa o espaço do escritório vazio");
+        Assert.Contains(prev, x => x is PText { Text: "(logomarca do escritório)" } p && esc.Contains(p.At));
+        var revit = SheetRenderer.Render(new SheetRenderInput { Template = t, Content = SheetContent.Sample() });
+        Assert.DoesNotContain(revit, x => x is PText { Text: "(logomarca do escritório)" });
+        Assert.True(SheetRenderer.CroquiRect(t)!.Value.Y0 > esc.Y1 - 1e-6, "a imagem de localização fica no espaço dela");
         // Com logomarca: ocupa o espaço com a proporção da imagem, centralizada.
         t.SetLogo(TestImages.SampleLogo());
         Assert.False(t.OfficeBlockEmpty());
-        Assert.True(SheetRenderer.CroquiRect(t)!.Value.Y0 > esc.Y1 - 1e-6, "com logomarca a imagem volta ao espaço dela");
         var prims = SheetRenderer.Render(new SheetRenderInput { Template = t, Content = SheetContent.Sample(), Images = new HashSet<string> { "logo" }, LogoAspect = t.LogoAspect() });
         var im = Assert.Single(prims.OfType<PImage>(), x => x.Key == "logo");
         Assert.True(Inside(im.Rect));

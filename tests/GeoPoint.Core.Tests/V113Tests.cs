@@ -59,17 +59,13 @@ public class V113Tests
     }
 
     [Fact]
-    public void EmptyOfficeBlock_GivesItsSpaceToTheSatelliteImage()
+    public void OfficeBlock_StaysOnTheSheet_EvenWithoutLogo()
     {
         var t = SheetTemplate.Default();
         Assert.True(t.OfficeBlockEmpty());
         var blocks = t.LayoutBlocks();
-        Assert.DoesNotContain(blocks, b => b.Kind == SheetBlockKind.Escritorio);
-        var croqui = blocks.Single(b => b.Kind == SheetBlockKind.Croqui);
-        var original = t.Block(SheetBlockKind.Croqui)!;
-        Assert.True(croqui.H > original.H);
-        t.OfficeName = "Escritório Exemplo";
-        Assert.Contains(t.LayoutBlocks(), b => b.Kind == SheetBlockKind.Escritorio);
+        Assert.Contains(blocks, b => b.Kind == SheetBlockKind.Escritorio);
+        Assert.Equal(t.Block(SheetBlockKind.Croqui)!.H, blocks.Single(b => b.Kind == SheetBlockKind.Croqui).H, 9);
     }
 
     [Fact]

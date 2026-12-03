@@ -23,6 +23,11 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Ajuste da versão 1.13.1
+
+- O bloco acima do título voltou a aparecer sempre: é o espaço da **logomarca do escritório**. A imagem de satélite fica no espaço
+  dela, como antes.
+
 ## Novidades da versão 1.13 – Corte e União, Google Earth direto, pranchas organizadas e DWG
 
 **Nomes das ferramentas**
@@ -45,8 +50,8 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
   DESMEMBRAMENTO, REGULARIZAÇÃO…). Sem "Fase 2", que é organização interna do plugin, e sem a lista de nomes.
   Título, subtítulo e data nunca se sobrepõem.
 - **Assinatura:** o quadro de assinaturas tem só o **responsável técnico**, que é quem assina a prancha.
-- **Espaço vazio:** sem logomarca e sem nome do escritório, o bloco não aparece e o espaço vai para a **imagem de satélite**,
-  que fica maior. Com logomarca ou nome do escritório, o bloco volta.
+- **Bloco do escritório** (acima do título): é o lugar da **logomarca do escritório** e fica sempre na prancha. Escolha a imagem em
+  *Pranchas › Modelos… › Escritório › Logomarca*. (Na 1.13.0 ele sumia quando estava vazio; na 1.13.1 voltou.)
 - **Rótulo dos lotes:**
   - na prancha de vários lotes com o quadro de áreas, o desenho fica com a identificação e a área;
   - matrícula e perímetro vão para o **quadro de áreas** (que ganhou a coluna *Matrícula*);
