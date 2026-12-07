@@ -23,6 +23,13 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.17.1 – confrontantes em negrito e anuência mais enxuta
+
+- **Memorial descritivo**: na descrição do perímetro, o nome de cada **confrontante** sai em **negrito**
+  (*"…confrontando com **Rua E**, com azimute de…"*). O restante do texto continua normal.
+- **Anuência de confrontante**: assinam só o **confrontante** e o **proprietário**. Saíram os cônjuges, as testemunhas e a observação
+  sobre reconhecimento de firma. Com isso, a declaração costuma caber numa folha só.
+
 ## Novidades da versão 1.17 – memorial descritivo e anuência no padrão de cartório
 
 O memorial descritivo e a declaração de anuência de confrontantes agora têm **layout formal de documento para cartório**. O visual
@@ -50,9 +57,8 @@ O memorial descritivo e a declaração de anuência de confrontantes agora têm 
   A qualificação vem em linhas "RÓTULO: valor".
 - Texto da declaração com a **divisa comum** num quadro (segmento, lado, azimute, distância e as coordenadas do início e do fim).
 - Fecho *"Por ser expressão da verdade, firmo a presente declaração."*, local e data.
-- Assinaturas do confrontante, do proprietário, dos cônjuges (se houver) e da **1ª e 2ª testemunhas**, cada uma com espaço para nome
-  e CPF. O fecho, a data e as assinaturas ficam juntos na mesma folha.
-- **Observação** sobre o reconhecimento de firma, quando o cartório exigir.
+- Assinaturas só do **confrontante** e do **proprietário**, lado a lado, com o CPF/CNPJ de cada um. O fecho, a data e as
+  assinaturas ficam juntos na mesma folha.
 
 **Modelo próprio do Word:** quem usa um modelo próprio do memorial (*Configurações › Memorial*) continua com ele. Para o visual de
 cartório, exporte o modelo padrão de novo. **Frases próprias do memorial:** se você salvou as frases-modelo, o fechamento só ganha a

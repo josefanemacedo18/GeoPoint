@@ -410,10 +410,10 @@ public sealed class MemorialGenerator
         else if (r.AreaDeducoes > 0)
             res.Add(Wml.Paragraph(Body, new RunSpec($"Área líquida (descontadas {string.Join(", ", r.Deducoes.Select(d => d.Lot.DisplayName))}): {_fmt.Area(r.AreaLiquida)}.")));
 
-        res.Add(Wml.Paragraph(Body, new RunSpec(PerimeterDescription(r))));
+        res.Add(Wml.Paragraph(Body, BoldMarked(PerimeterDescription(r, marked: true))));
         if (_ms.IncludeConfrontantesTable)
             foreach (var line in Confrontacoes(r)) res.Add(line);
-        foreach (var t in HoleDescriptions(lot)) res.Add(Wml.Paragraph(Body, new RunSpec(t)));
+        foreach (var t in HoleDescriptions(lot)) res.Add(Wml.Paragraph(Body, BoldMarked(t)));
 
         // Área edificada: projeção, pavimentos, área construída, taxa de ocupação e distância até cada divisa.
         if (_ms.IncludeBuildings)
@@ -477,7 +477,8 @@ public sealed class MemorialGenerator
     }
 
     /// <summary>Texto corrido da descrição perimétrica.</summary>
-    public string PerimeterDescription(LotReport r)
+    /// <param name="marked">Confrontantes entre os marcadores <see cref="BoldOpen"/>/<see cref="BoldClose"/> (saem em negrito no documento).</param>
+    public string PerimeterDescription(LotReport r, bool marked = false)
     {
         var def = PrimaryCrs();
         var vals = new Dictionary<string, string>();
@@ -493,7 +494,8 @@ public sealed class MemorialGenerator
             bool last = i == r.Segments.Count - 1;
             vals = new Dictionary<string, string>
             {
-                ["CONFRONTANTE"] = string.IsNullOrWhiteSpace(s.Confrontante) ? _ph.ConfrontanteVazio : s.Confrontante,
+                ["CONFRONTANTE"] = string.IsNullOrWhiteSpace(s.Confrontante) ? _ph.ConfrontanteVazio
+                    : marked ? BoldOpen + s.Confrontante.Trim() + BoldClose : s.Confrontante,
                 ["LADO"] = _ms.IncludeSide ? LadoInfo.Phrase(s.Lado) : "",
                 ["DIRECAO"] = _fmt.DirectionPhrase(s.Azimuth(_ms.AzimuthType)),
                 ["AZIMUTE"] = _fmt.Angle(s.Azimuth(_ms.AzimuthType)),
@@ -527,6 +529,26 @@ public sealed class MemorialGenerator
         return sb.ToString();
     }
 
+    /// <summary>Marcadores do trecho em negrito na descrição (caracteres de controle, que não aparecem em texto digitado).</summary>
+    public const char BoldOpen = '\u0001', BoldClose = '\u0002';
+
+    /// <summary>Texto com trechos marcados → trechos normais e em negrito (os confrontantes na descrição do perímetro).</summary>
+    public static RunSpec[] BoldMarked(string text)
+    {
+        var res = new List<RunSpec>();
+        bool bold = false;
+        var sb = new System.Text.StringBuilder();
+        foreach (var ch in text)
+        {
+            if (ch != BoldOpen && ch != BoldClose) { sb.Append(ch); continue; }
+            if (sb.Length > 0) res.Add(new RunSpec(sb.ToString(), bold));
+            sb.Clear();
+            bold = ch == BoldOpen;
+        }
+        if (sb.Length > 0) res.Add(new RunSpec(sb.ToString(), bold));
+        return res.ToArray();
+    }
+
     private IEnumerable<string> HoleDescriptions(LotRecord lot)
     {
         if (lot.Holes.Count == 0) yield break;
@@ -537,7 +559,7 @@ public sealed class MemorialGenerator
             var temp = new LotRecord { Id = lot.Id + "-furo" + k, Outer = h, Nome = $"Ilha {k}", Clockwise = lot.Clockwise };
             var r = _ctx.Report(temp);
             var head = MemorialPhrases.Apply(_ph.FuroInicio, new Dictionary<string, string> { ["NOME_FURO"] = $"ilha {k}", ["AREA_FURO"] = _fmt.Area(r.AreaLocal) });
-            yield return head + PerimeterDescription(r);
+            yield return head + PerimeterDescription(r, marked: true);
             k++;
         }
     }

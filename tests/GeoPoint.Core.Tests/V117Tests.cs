@@ -66,6 +66,17 @@ public class V117Tests
         Assert.Contains("ÁREA: 360,00 m² (trezentos e sessenta metros quadrados)", text);
         Assert.Contains("com área de 360,00 m² (trezentos e sessenta metros quadrados)", text);
         Assert.Contains("É o que se tem a descrever", text);
+        // 1.17.1: os confrontantes em negrito na descrição do perímetro (e o resto do texto normal).
+        var W = Wml.W;
+        var desc = Parts(bytes, "^word/document.xml$").Single().Descendants(W + "p")
+            .First(p => string.Concat(p.Descendants(W + "t").Select(t => t.Value)).StartsWith("Inicia-se a descrição"));
+        bool IsBold(XElement run) => run.Element(W + "rPr")?.Element(W + "b") is not null;
+        var runs = desc.Elements(W + "r").Select(r => (Text: string.Concat(r.Elements(W + "t").Select(t => t.Value)), Bold: IsBold(r))).ToList();
+        Assert.Contains(runs, r => r.Text == "Rua E" && r.Bold);
+        Assert.Contains(runs, r => r.Text == "Beltrano de Tal" && r.Bold);
+        Assert.All(runs.Where(r => r.Bold), r => Assert.True(r.Text is "Rua E" or "Beltrano de Tal"));
+        Assert.DoesNotContain('\u0001', text);
+        Assert.DoesNotContain('\u0002', text);
         // O quadro de identificação não é mais uma tabela: só restam os quadros de coordenadas e de segmentos.
         var doc = Parts(bytes, "^word/document.xml$").Single();
         Assert.Equal(2, doc.Descendants(Wml.W + "tbl").Count());
@@ -84,7 +95,11 @@ public class V117Tests
         Assert.Contains("3. DECLARAÇÃO", text);
         Assert.Contains("DECLARO, para os devidos fins de direito", text);
         Assert.Contains("Por ser expressão da verdade, firmo a presente declaração.", text);
-        Assert.Contains("Observação: as assinaturas deverão ter firma reconhecida", text);
+        // 1.17.1: só assinam o confrontante e o proprietário – sem cônjuges, testemunhas nem a observação sobre firma.
+        Assert.DoesNotContain("Observação", text);
+        Assert.DoesNotContain("Testemunha", text);
+        Assert.DoesNotContain("Cônjuge", text);
+        Assert.DoesNotContain("firma reconhecida", text);
         Assert.Contains("Cidade Exemplo – MA, 07 de dezembro de 2026", text);
     }
 

@@ -170,19 +170,12 @@ public sealed class AnuenciaGenerator
             body.Add(Wml.Paragraph(closing, new RunSpec("Por ser expressão da verdade, firmo a presente declaração.")));
             body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Right, SpaceBeforePt = 6, SpaceAfterPt = 0, KeepNext = true }, new RunSpec(localData)));
 
-            // Assinaturas em grade, sem linhas de tabela (confrontante e cônjuge; proprietário; testemunhas).
+            // Assinaturas lado a lado, sem linhas de tabela: confrontante e proprietário.
             body.Add(SignatureGrid(new[]
             {
                 (confName, $"Confrontante\nCPF/CNPJ: {confDoc}"),
-                ("Cônjuge do confrontante (se houver)", "Nome: ______________________\nCPF: ______________________"),
                 (owner, $"Proprietário(s) do imóvel\nCPF/CNPJ: {ownerDoc}"),
-                ("Cônjuge do proprietário (se houver)", "Nome: ______________________\nCPF: ______________________"),
-                ("1ª Testemunha", "Nome: ______________________\nCPF: ______________________"),
-                ("2ª Testemunha", "Nome: ______________________\nCPF: ______________________"),
             }));
-            body.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Justify, SpaceBeforePt = 10, LineSpacing = 1.0 },
-                new RunSpec("Observação: ", true, SizePt: 10),
-                new RunSpec("as assinaturas deverão ter firma reconhecida, quando exigido pelo Cartório de Registro de Imóveis. Anexo: planta do imóvel.", SizePt: 10)));
         }
         return DocxPackage.Create(body, title: "Declaração de anuência de confrontantes", footerText: $"Declaração de anuência de confrontante – {lot.DisplayName}");
     }
