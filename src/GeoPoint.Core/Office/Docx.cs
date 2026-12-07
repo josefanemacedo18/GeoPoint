@@ -9,20 +9,27 @@ public enum ParaAlign { Left, Center, Right, Justify }
 
 public sealed record RunSpec(string Text, bool Bold = false, bool Italic = false, double? SizePt = null, bool Underline = false, string? Font = null, string? Color = null, bool Caps = false);
 
-/// <summary>Cores e medidas do visual dos documentos do GeoPoint (memorial, anuência).</summary>
+/// <summary>
+/// Visual dos documentos do GeoPoint (memorial, anuência): padrão formal de cartório – preto e branco, Times New Roman 12,
+/// margens ABNT (3 cm em cima e à esquerda, 2 cm embaixo e à direita), sem faixas nem fundos coloridos, tabelas com linha preta fina.
+/// </summary>
 public static class DocTheme
 {
-    /// <summary>Azul-escuro dos títulos.</summary>
-    public const string Ink = "1F3864";
-    /// <summary>Cinza do texto secundário (rodapé, legendas).</summary>
-    public const string Muted = "595959";
-    /// <summary>Fundo dos rótulos e cabeçalhos de tabela.</summary>
-    public const string LabelFill = "E8EEF7";
-    /// <summary>Fundo da faixa dos títulos de seção.</summary>
-    public const string BandFill = "DCE6F2";
-    /// <summary>Linhas das tabelas.</summary>
-    public const string Rule = "A6B4C8";
-    /// <summary>Largura útil da página A4 com as margens padrão (cm).</summary>
+    /// <summary>Cor dos títulos (preto).</summary>
+    public const string Ink = "000000";
+    /// <summary>Cor do texto secundário (preto: nada de cinza em documento de cartório).</summary>
+    public const string Muted = "000000";
+    /// <summary>Fundo dos rótulos e cabeçalhos de tabela: nenhum.</summary>
+    public const string? LabelFill = null;
+    /// <summary>Fundo dos títulos de seção: nenhum.</summary>
+    public const string? BandFill = null;
+    /// <summary>Linhas das tabelas (preto).</summary>
+    public const string Rule = "000000";
+    /// <summary>Fonte dos documentos.</summary>
+    public const string Font = "Times New Roman";
+    /// <summary>Tamanho do texto corrido (pt).</summary>
+    public const double BodyPt = 12;
+    /// <summary>Largura útil da página A4 com as margens ABNT (cm).</summary>
     public const double TextWidthCm = 16.0;
 }
 
@@ -202,8 +209,8 @@ public static class Wml
 /// <summary>Pacote .docx mínimo (documento, estilos, configurações) – usado para gerar o modelo padrão.</summary>
 public static class DocxPackage
 {
-    /// <param name="footerText">Texto do rodapé (aceita marcadores {{…}}); vem seguido de "Página X de Y". null = sem rodapé.</param>
-    public static byte[] Create(IEnumerable<XElement> body, string defaultFont = "Calibri", double defaultSizePt = 11, string title = "Memorial Descritivo",
+    /// <param name="footerText">Texto do rodapé (aceita marcadores {{…}}); à direita vem "Folha X de Y". null = sem rodapé.</param>
+    public static byte[] Create(IEnumerable<XElement> body, string defaultFont = DocTheme.Font, double defaultSizePt = DocTheme.BodyPt, string title = "Memorial Descritivo",
         string? footerText = null)
     {
         var W = Wml.W;
@@ -216,7 +223,7 @@ public static class DocxPackage
                     new XElement(W + "sectPr",
                         hasFooter ? new XElement(W + "footerReference", new XAttribute(W + "type", "default"), new XAttribute(Wml.R + "id", "rId3")) : null,
                         new XElement(W + "pgSz", new XAttribute(W + "w", "11906"), new XAttribute(W + "h", "16838")),
-                        new XElement(W + "pgMar", new XAttribute(W + "top", "1418"), new XAttribute(W + "right", "1134"), new XAttribute(W + "bottom", "1134"),
+                        new XElement(W + "pgMar", new XAttribute(W + "top", "1701"), new XAttribute(W + "right", "1134"), new XAttribute(W + "bottom", "1134"),
                             new XAttribute(W + "left", "1701"), new XAttribute(W + "header", "709"), new XAttribute(W + "footer", "709"), new XAttribute(W + "gutter", "0"))))));
 
         string hp = ((int)Math.Round(defaultSizePt * 2)).ToString();
@@ -294,19 +301,20 @@ public static class DocxPackage
         return ms.ToArray();
     }
 
-    /// <summary>Rodapé: texto, separador e "Página X de Y" (campos do Word), pequeno e cinza, com linha acima.</summary>
+    /// <summary>Rodapé formal: o nome do documento à esquerda e "Folha X de Y" (campos do Word) à direita, em preto, sem linhas.</summary>
     private static XDocument Footer(string text)
     {
         var W = Wml.W;
-        XElement R(string t) => Wml.Run(new RunSpec(t, SizePt: 8, Color: DocTheme.Muted));
+        XElement R(string t) => Wml.Run(new RunSpec(t, SizePt: 9));
         XElement Field(string instr) => new(W + "fldSimple", new XAttribute(W + "instr", instr), R("1"));
         var ppr = new XElement(W + "pPr",
-            new XElement(W + "pBdr", new XElement(W + "top", new XAttribute(W + "val", "single"), new XAttribute(W + "sz", "4"), new XAttribute(W + "space", "4"), new XAttribute(W + "color", DocTheme.Rule))),
+            new XElement(W + "tabs", new XElement(W + "tab", new XAttribute(W + "val", "right"), new XAttribute(W + "pos", ((int)Math.Round(DocTheme.TextWidthCm * 567)).ToString()))),
             new XElement(W + "spacing", new XAttribute(W + "before", "0"), new XAttribute(W + "after", "0")),
-            new XElement(W + "jc", new XAttribute(W + "val", "center")));
+            new XElement(W + "jc", new XAttribute(W + "val", "left")));
         var p = new XElement(W + "p", ppr);
-        if (text.Length > 0) p.Add(R(text + "   •   "));
-        p.Add(R("Página "), Field(" PAGE "), R(" de "), Field(" NUMPAGES "));
+        if (text.Length > 0) p.Add(R(text));
+        p.Add(new XElement(W + "r", new XElement(W + "tab")));
+        p.Add(R("Folha "), Field(" PAGE "), R(" de "), Field(" NUMPAGES "));
         return new XDocument(new XDeclaration("1.0", "UTF-8", "yes"),
             new XElement(W + "ftr", new XAttribute(XNamespace.Xmlns + "w", W.NamespaceName), new XAttribute(XNamespace.Xmlns + "r", Wml.R.NamespaceName), p));
     }

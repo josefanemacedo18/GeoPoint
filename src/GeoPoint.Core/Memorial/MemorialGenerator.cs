@@ -50,37 +50,40 @@ public sealed class MemorialGenerator
 
     public IReadOnlyList<string> Warnings => _warnings;
 
-    // Visual: texto justificado com entrelinha 1,3; seções em faixa azul-clara; subtítulos com linha; legendas dos quadros em azul.
-    private static readonly ParaSpec Body = new() { Align = ParaAlign.Justify, SpaceAfterPt = 6, LineSpacing = 1.3 };
-    private static readonly ParaSpec H1 = new() { Align = ParaAlign.Left, SpaceBeforePt = 14, SpaceAfterPt = 6, KeepNext = true, LineSpacing = 1.1, Shade = DocTheme.BandFill };
-    private static readonly ParaSpec H2 = new() { Align = ParaAlign.Left, SpaceBeforePt = 10, SpaceAfterPt = 6, KeepNext = true, LineSpacing = 1.1, BorderBottom = DocTheme.Rule };
-    private static readonly ParaSpec Caption = new() { Align = ParaAlign.Left, SpaceBeforePt = 10, SpaceAfterPt = 3, KeepNext = true, LineSpacing = 1.0 };
-    private static RunSpec CaptionRun(string t) => new(t, true, SizePt: 9, Color: DocTheme.Ink);
+    // Visual formal de cartório: Times New Roman 12 em preto, texto justificado com entrelinha 1,5 e recuo de 1,25 cm na primeira
+    // linha; seções numeradas em MAIÚSCULAS e negrito, sem faixas nem linhas coloridas; títulos dos quadros centralizados.
+    internal static readonly ParaSpec Body = new() { Align = ParaAlign.Justify, SpaceAfterPt = 6, LineSpacing = 1.5, FirstLineIndentCm = 1.25 };
+    private static readonly ParaSpec H1 = new() { Align = ParaAlign.Left, SpaceBeforePt = 12, SpaceAfterPt = 6, KeepNext = true, LineSpacing = 1.15 };
+    private static readonly ParaSpec H2 = new() { Align = ParaAlign.Left, SpaceBeforePt = 10, SpaceAfterPt = 4, KeepNext = true, LineSpacing = 1.15 };
+    private static readonly ParaSpec Caption = new() { Align = ParaAlign.Center, SpaceBeforePt = 10, SpaceAfterPt = 4, KeepNext = true, LineSpacing = 1.0 };
+    private static RunSpec CaptionRun(string t) => new(t, true, SizePt: 11);
 
     // ------------------------------------------------------------------ modelo padrão
 
     /// <summary>Modelo padrão do GeoPoint (pode ser exportado e editado no Word).</summary>
     public static byte[] DefaultTemplate()
     {
-        var center = new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 0, KeepNext = true, LineSpacing = 1.1 };
+        var center = new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 0, KeepNext = true, LineSpacing = 1.0 };
         var body = new List<XElement>
         {
-            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 2, LineSpacing = 1.0 },
-                new RunSpec("{{TITULO}}", true, SizePt: 16, Color: DocTheme.Ink)),
-            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 14, LineSpacing = 1.0, BorderBottom = DocTheme.Ink },
-                new RunSpec("{{SUBTITULO}}", true, SizePt: 11, Color: DocTheme.Muted)),
+            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 4, LineSpacing = 1.0 },
+                new RunSpec("{{TITULO}}", true, SizePt: 14)),
+            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 18, LineSpacing = 1.0 },
+                new RunSpec("{{SUBTITULO?}}", true, SizePt: 12)),
             Wml.Paragraph("{{IDENTIFICACAO}}"),
             Wml.Paragraph("{{CORPO}}"),
-            // Data e assinatura sempre juntas, na mesma página.
-            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Right, SpaceBeforePt = 18, SpaceAfterPt = 40, KeepNext = true }, new RunSpec("{{LOCAL_DATA}}")),
-            Wml.Paragraph(center, new RunSpec("_______________________________________________", Color: DocTheme.Muted)),
+            // Encerramento, data e assinatura sempre juntos, na mesma página.
+            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Justify, SpaceBeforePt = 12, SpaceAfterPt = 6, LineSpacing = 1.5, FirstLineIndentCm = 1.25, KeepNext = true },
+                new RunSpec("É o que se tem a descrever. O presente memorial descritivo vai datado e assinado pelo responsável técnico.")),
+            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Right, SpaceBeforePt = 6, SpaceAfterPt = 48, KeepNext = true }, new RunSpec("{{LOCAL_DATA}}")),
+            Wml.Paragraph(center, new RunSpec("_______________________________________________")),
             Wml.Paragraph(center, new RunSpec("{{TECNICO_NOME?}}", true)),
-            Wml.Paragraph(center, new RunSpec("{{TECNICO_PROFISSAO?}}", SizePt: 10)),
-            Wml.Paragraph(center, new RunSpec("{{TECNICO_REGISTRO_TEXTO?}}", SizePt: 10)),
-            Wml.Paragraph(center, new RunSpec("{{RRT_ART_TEXTO?}}", SizePt: 10)),
-            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 0 }, new RunSpec("{{TECNICO_EMPRESA?}}", SizePt: 10)),
+            Wml.Paragraph(center, new RunSpec("{{TECNICO_PROFISSAO?}}", SizePt: 11)),
+            Wml.Paragraph(center, new RunSpec("{{TECNICO_REGISTRO_TEXTO?}}", SizePt: 11)),
+            Wml.Paragraph(center, new RunSpec("{{RRT_ART_TEXTO?}}", SizePt: 11)),
+            Wml.Paragraph(new ParaSpec { Align = ParaAlign.Center, SpaceAfterPt = 0 }, new RunSpec("{{TECNICO_EMPRESA?}}", SizePt: 11)),
         };
-        return DocxPackage.Create(body, "Calibri", 11, footerText: "Memorial descritivo – {{IMOVEL}}");
+        return DocxPackage.Create(body, footerText: "Memorial descritivo – {{IMOVEL}}");
     }
 
     // ------------------------------------------------------------------ geração
@@ -278,28 +281,26 @@ public sealed class MemorialGenerator
         if (string.IsNullOrWhiteSpace(tech.Nome)) _warnings.Add("Responsável técnico não informado (Configurações › Memorial).");
         if (!_ctx.Coords.HasGeoreference) _warnings.Add("Projeto sem ponto de referência: o memorial usa coordenadas locais do projeto.");
 
-        // Quadro de identificação do modelo padrão (os modelos antigos usam os marcadores um a um).
-        blocks["IDENTIFICACAO"] = new List<XElement>
+        // Identificação do modelo padrão, em linhas "RÓTULO: valor" (os modelos antigos usam os marcadores um a um).
+        var ident = new List<XElement> { Heading("IDENTIFICAÇÃO DO IMÓVEL") };
+        ident.AddRange(FieldLines(new (string, string, bool)[]
         {
-            InfoTable(new (string, string, bool)[]
-            {
-                (_severalOwners ? "Proprietários" : "Proprietário(s)", values["PROPRIETARIO"], true),
-                ("CPF/CNPJ", values["DOCUMENTO"], true),
-                ("Imóvel", values["IMOVEL"], true),
-                ("Endereço", values["ENDERECO"], true),
-                ("Matrícula", values["MATRICULA"], false),
-                ("Inscrição municipal", values["INSCRICAO"], false),
-                ("Cartório", values["CARTORIO"], true),
-                ("CCIR", values["CCIR"], false),
-                ("CAR", values["CAR"], false),
-                ("Município", string.Join(" – ", new[] { info.Municipio, info.UF }.Where(x => !string.IsNullOrWhiteSpace(x))), false),
-                ("Comarca", info.Comarca, false),
-                ("Área", values["AREA"], false),
-                ("Perímetro", values["PERIMETRO"], false),
-                ("Finalidade", info.Finalidade, true),
-            }),
-            Wml.EmptyParagraph(4),
-        };
+            (_severalOwners ? "Proprietários" : "Proprietário(s)", values["PROPRIETARIO"], true),
+            ("CPF/CNPJ", values["DOCUMENTO"], true),
+            ("Imóvel", values["IMOVEL"], true),
+            ("Endereço", values["ENDERECO"], true),
+            ("Matrícula nº", values["MATRICULA"], false),
+            ("Cartório", values["CARTORIO"], true),
+            ("Inscrição municipal", values["INSCRICAO"], false),
+            ("CCIR", values["CCIR"], false),
+            ("CAR", values["CAR"], false),
+            ("Município/UF", string.Join(" – ", new[] { info.Municipio, info.UF }.Where(x => !string.IsNullOrWhiteSpace(x))), false),
+            ("Comarca", info.Comarca, false),
+            ("Área", AreaWithWords(headerArea, values["AREA"]), false),
+            ("Perímetro", values["PERIMETRO"], false),
+            ("Finalidade", info.Finalidade, true),
+        }));
+        blocks["IDENTIFICACAO"] = ident;
         var tpl = template ?? DefaultTemplate();
         return DocxTemplate.Fill(tpl, values, blocks);
     }
@@ -347,35 +348,28 @@ public sealed class MemorialGenerator
         return addr;
     }
 
-    private static XElement Heading(string text) => Wml.Paragraph(H1, new RunSpec(" " + text, true, SizePt: 10.5, Color: DocTheme.Ink));
-    private static XElement SubHeading(string text) => Wml.Paragraph(H2, new RunSpec(text, true, SizePt: 10.5, Color: DocTheme.Ink));
+    private static XElement Heading(string text) => Wml.Paragraph(H1, new RunSpec(text.ToUpperInvariant(), true));
+    private static XElement SubHeading(string text) => Wml.Paragraph(H2, new RunSpec(text, true));
+
+    /// <summary>Área com o valor por extenso, como pede o cartório (só quando a área é mostrada em m², num valor único).</summary>
+    private string AreaWithWords(double m2, string shown)
+    {
+        if (string.IsNullOrWhiteSpace(shown) || double.IsNaN(m2) || m2 <= 0 || _fmt.F.AreaUnit != AreaUnit.SquareMeters) return shown;
+        return $"{shown} ({Extenso.AreaM2(m2, _fmt.F.AreaDecimals)})";
+    }
 
     /// <summary>
-    /// Quadro de dados (rótulo em fundo azul-claro, valor ao lado): pares lado a lado; textos longos ocupam a linha toda.
-    /// Só entram os dados preenchidos.
+    /// Dados em linhas formais: rótulo em MAIÚSCULAS e negrito seguido do valor ("PROPRIETÁRIO(S): Fulano de Tal"). Só entram os
+    /// dados preenchidos.
     /// </summary>
-    public static XElement InfoTable(IEnumerable<(string Label, string Value, bool Wide)> items, double labelCm = 3.0)
+    public static List<XElement> FieldLines(IEnumerable<(string Label, string Value, bool Wide)> items)
     {
-        double valueCm = DocTheme.TextWidthCm / 2 - labelCm;
-        var widths = new List<double> { labelCm, valueCm, labelCm, valueCm };
-        var list = items.Where(x => !string.IsNullOrWhiteSpace(x.Value)).ToList();
-        var rows = new List<IReadOnlyList<CellSpec>>();
-        CellSpec L(string t) => new(t, true, ParaAlign.Left, DocTheme.LabelFill) { SizePt = 8, Color = DocTheme.Ink };
-        CellSpec V(string t, int span = 1) => new(t, false, ParaAlign.Left) { GridSpan = span, SizePt = 9.5 };
-        for (int i = 0; i < list.Count; i++)
-        {
-            var a = list[i];
-            // Texto longo, ou o par seguinte é longo: linha inteira.
-            if (a.Wide || a.Value.Length > 34 || i + 1 >= list.Count || list[i + 1].Wide || list[i + 1].Value.Length > 34)
-            {
-                rows.Add(new List<CellSpec> { L(a.Label), V(a.Value, 3) });
-                continue;
-            }
-            var b = list[++i];
-            rows.Add(new List<CellSpec> { L(a.Label), V(a.Value), L(b.Label), V(b.Value) });
-        }
-        if (rows.Count == 0) return Wml.EmptyParagraph();
-        return Wml.Table(rows, widths, headerRepeat: false, fontPt: 9.5, cellPadTopPt: 2.5);
+        var spec = new ParaSpec { Align = ParaAlign.Justify, SpaceAfterPt = 2, LineSpacing = 1.3 };
+        var res = items.Where(x => !string.IsNullOrWhiteSpace(x.Value))
+            .Select(x => Wml.Paragraph(spec, new RunSpec(x.Label.ToUpperInvariant() + ": ", true), new RunSpec(x.Value.Trim())))
+            .ToList();
+        if (res.Count > 0) res.Add(Wml.EmptyParagraph(4));
+        return res;
     }
 
     private CrsDef PrimaryCrs()
@@ -404,15 +398,14 @@ public sealed class MemorialGenerator
         {
             var facts = new List<(string, string, bool)>
             {
-                ("Área", AreaText(r), false),
+                ("Área", _ms.AreaType == AreaType.Local ? AreaWithWords(r.AreaLocal, AreaText(r)) : AreaText(r), false),
                 ("Perímetro", _fmt.Distance(r.Perimeter(_ms.DistanceType)), false),
             };
             if (!_noMatricula && _ctx.Project.EffectiveMatricula(lot) is { Length: > 0 } mat) facts.Add(("Matrícula", mat, false));
             if (r.Testada > 0) facts.Add(("Testada", _fmt.Distance(r.Testada), false));
             if (_severalOwners && _ctx.Project.EffectiveOwner(lot) is { Length: > 0 } own) facts.Add(("Proprietário(s)", own, true));
             if (r.AreaDeducoes > 0) facts.Add(("Área líquida", $"{_fmt.Area(r.AreaLiquida)} (descontadas {string.Join(", ", r.Deducoes.Select(d => d.Lot.DisplayName))})", true));
-            res.Add(InfoTable(facts));
-            res.Add(Wml.EmptyParagraph(4));
+            res.AddRange(FieldLines(facts));
         }
         else if (r.AreaDeducoes > 0)
             res.Add(Wml.Paragraph(Body, new RunSpec($"Área líquida (descontadas {string.Join(", ", r.Deducoes.Select(d => d.Lot.DisplayName))}): {_fmt.Area(r.AreaLiquida)}.")));
@@ -428,7 +421,7 @@ public sealed class MemorialGenerator
             var bs = GeoPoint.Core.Urban.BuildingAnalyzer.Of(_ctx.Project, lot);
             if (bs.Count > 0)
             {
-                res.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Left, SpaceBeforePt = 6, SpaceAfterPt = 2 }, new RunSpec("ÁREA EDIFICADA", true)));
+                res.Add(Wml.Paragraph(new ParaSpec { Align = ParaAlign.Left, SpaceBeforePt = 6, SpaceAfterPt = 2, KeepNext = true }, new RunSpec("ÁREA EDIFICADA", true)));
                 var reps = bs.Select(b => GeoPoint.Core.Urban.BuildingAnalyzer.Analyze(r, b)).ToList();
                 foreach (var t in GeoPoint.Core.Urban.BuildingAnalyzer.MemorialText(reps, _fmt)) res.Add(Wml.Paragraph(Body, new RunSpec(t)));
                 if (reps.Count > 1)
@@ -456,12 +449,12 @@ public sealed class MemorialGenerator
                 LadoLote.Frente => 0, LadoLote.LateralDireita => 1, LadoLote.Fundos => 2, LadoLote.LateralEsquerda => 3, _ => 4,
             }).ToList();
         if (groups.Count == 0) yield break;
-        yield return Wml.Paragraph(new ParaSpec { SpaceBeforePt = 6, SpaceAfterPt = 2, KeepNext = true, LineSpacing = 1.0 }, CaptionRun("CONFRONTAÇÕES"));
+        yield return Wml.Paragraph(new ParaSpec { SpaceBeforePt = 6, SpaceAfterPt = 2, KeepNext = true, LineSpacing = 1.0 }, new RunSpec("CONFRONTAÇÕES", true));
         foreach (var g in groups)
         {
             var parts = g.Select(s => $"{(string.IsNullOrWhiteSpace(s.Confrontante) ? "(não informado)" : s.Confrontante)} – {_fmt.Distance(s.Length(_ms.DistanceType))} ({s.From.Name}–{s.To.Name})");
-            yield return Wml.Paragraph(new ParaSpec { SpaceAfterPt = 2, LeftIndentCm = 0.4, LineSpacing = 1.2 },
-                new RunSpec(LadoInfo.Label(g.Key) + ": ", true, Color: DocTheme.Ink), new RunSpec(string.Join("; ", parts) + "."));
+            yield return Wml.Paragraph(new ParaSpec { Align = ParaAlign.Justify, SpaceAfterPt = 2, LeftIndentCm = 0.6, LineSpacing = 1.3 },
+                new RunSpec(LadoInfo.Label(g.Key) + ": ", true), new RunSpec(string.Join("; ", parts) + "."));
         }
     }
 
@@ -522,6 +515,9 @@ public sealed class MemorialGenerator
         var close = new Dictionary<string, string>
         {
             ["AREA"] = AreaText(r),
+            // Por extenso só com um valor de área em m² (sem o par local/UTM nem hectares).
+            ["AREA_EXTENSO"] = _ms.AreaType == AreaType.Local && _fmt.F.AreaUnit == AreaUnit.SquareMeters && r.AreaLocal > 0
+                ? Extenso.AreaM2(r.AreaLocal, _fmt.F.AreaDecimals) : "",
             ["PERIMETRO"] = _fmt.Distance(r.Perimeter(_ms.DistanceType)),
         };
         sb.Append(MemorialPhrases.Apply(_ph.Fechamento, close));
@@ -597,13 +593,13 @@ public sealed class MemorialGenerator
             rows.Add(row);
         }
         _ = cols;
-        return Wml.Table(rows, widths, headerRepeat: true, fontPt: 8.5);
+        return Wml.Table(rows, widths, headerRepeat: true, fontPt: 9.5);
     }
 
     private XElement SegmentTable(LotReport r)
     {
         bool side = r.Segments.Any(x => x.Lado != LadoLote.Automatico);
-        var widths = side ? new List<double> { 2.3, 2.4, 2.7, 3.8, 4.8 } : new List<double> { 2.6, 3.0, 4.2, 6.2 };
+        var widths = side ? new List<double> { 2.3, 2.9, 2.6, 2.9, 5.3 } : new List<double> { 2.6, 3.0, 4.2, 6.2 };
         string angTitle = _fmt.F.AngleStyle == AngleStyle.Rumo ? "Rumo" : "Azimute";
         var head = new List<CellSpec> { new("Segmento", true, ParaAlign.Center, DocTheme.LabelFill) };
         if (side) head.Add(new CellSpec("Lado", true, ParaAlign.Center, DocTheme.LabelFill));
@@ -623,7 +619,7 @@ public sealed class MemorialGenerator
             row.Add(new CellSpec(string.IsNullOrWhiteSpace(s.Confrontante) ? "–" : s.Confrontante, false, ParaAlign.Left));
             rows.Add(row);
         }
-        return Wml.Table(rows, widths, headerRepeat: true, fontPt: 8.5);
+        return Wml.Table(rows, widths, headerRepeat: true, fontPt: 9.5);
     }
 
     private List<XElement> SummaryTable(List<LotRecord> lots, LotRecord? reference, string? referenceLabel, List<LotRecord>? originals = null)
@@ -657,7 +653,7 @@ public sealed class MemorialGenerator
             new("TOTAL", true), new(""), new(_fmt.Number(total, _fmt.F.AreaDecimals), true, ParaAlign.Right), new(""),
             new(baseArea > 0 ? _fmt.Number(total / baseArea * 100, 2) : "–", true, ParaAlign.Right),
         });
-        var res = new List<XElement> { Wml.Table(rows, widths, fontPt: 9) };
+        var res = new List<XElement> { Wml.Table(rows, widths, fontPt: 10) };
         if (reference is not null)
         {
             double diff = total - baseArea;
@@ -701,8 +697,8 @@ public sealed class MemorialGenerator
             new(_fmt.Number(q.AreaTotal, _fmt.F.AreaDecimals), true, ParaAlign.Right),
             new(baseArea > 0 ? _fmt.Number(q.AreaTotal / baseArea * 100, 2) : "–", true, ParaAlign.Right),
         });
-        var res = new List<XElement> { Wml.Table(rows, widths, fontPt: 9) };
-        foreach (var p in q.Problemas) res.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 2 }, new RunSpec("Atenção: " + p, Italic: true, SizePt: 9)));
+        var res = new List<XElement> { Wml.Table(rows, widths, fontPt: 10) };
+        foreach (var p in q.Problemas) res.Add(Wml.Paragraph(new ParaSpec { SpaceBeforePt = 2 }, new RunSpec("Atenção: " + p, SizePt: 10)));
         return res;
     }
 

@@ -15,7 +15,8 @@ public sealed class MemorialPhrases
     public string RetaFinal { get; set; } = "; deste, segue[ {LADO},][ confrontando com {CONFRONTANTE},] com {DIRECAO} e distância de {DISTANCIA}, até o vértice {VERTICE_SEGUINTE}, ponto inicial da descrição deste perímetro";
     public string Arco { get; set; } = "; deste, segue em curva circular[ {LADO},][ confrontando com {CONFRONTANTE},] com raio de {RAIO}, ângulo central de {ANGULO_CENTRAL} e desenvolvimento de {DESENVOLVIMENTO} (corda de {CORDA}, com {DIRECAO}), até o vértice {VERTICE_SEGUINTE}, de coordenadas {COORDENADAS_SEGUINTE}";
     public string ArcoFinal { get; set; } = "; deste, segue em curva circular[ {LADO},][ confrontando com {CONFRONTANTE},] com raio de {RAIO}, ângulo central de {ANGULO_CENTRAL} e desenvolvimento de {DESENVOLVIMENTO} (corda de {CORDA}, com {DIRECAO}), até o vértice {VERTICE_SEGUINTE}, ponto inicial da descrição deste perímetro";
-    public string Fechamento { get; set; } = ", fechando assim o polígono acima descrito, com área de {AREA} e perímetro de {PERIMETRO}.";
+    /// <summary>{AREA_EXTENSO} = a área por extenso (vazia quando a área sai em hectares ou em dois planos).</summary>
+    public string Fechamento { get; set; } = ", fechando assim o polígono acima descrito, com área de {AREA}[ ({AREA_EXTENSO})] e perímetro de {PERIMETRO}.";
     /// <summary>Frase única do referencial (padrão de cartório/INCRA). Deixe vazia para não usar. {SISTEMA} = sistema das coordenadas.</summary>
     public string Referencial { get; set; } = " Todas as coordenadas aqui descritas estão georreferenciadas ao Sistema Geodésico Brasileiro, {SISTEMA}.";
     public string FuroInicio { get; set; } = "Excluída a área interna ({NOME_FURO}), com área de {AREA_FURO}, assim descrita: ";

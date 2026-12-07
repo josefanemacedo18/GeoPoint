@@ -126,7 +126,7 @@
                         <Button DockPanel.Dock="Right" Content="Exportar frases padrão…" Click="PhrasesExport_Click"/>
                         <TextBox x:Name="PhrasesPath" IsReadOnly="True"/>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Hint}" Text="Nas frases: {VERTICE}, {COORDENADAS}, {CONFRONTANTE}, {DIRECAO}, {DISTANCIA}, {VERTICE_SEGUINTE}, {RAIO}, {DESENVOLVIMENTO}, {CORDA}, {AREA}, {PERIMETRO}. Trechos entre [ ] somem quando um marcador interno está vazio."/>
+                    <TextBlock Style="{StaticResource Hint}" Text="Nas frases: {VERTICE}, {COORDENADAS}, {CONFRONTANTE}, {DIRECAO}, {DISTANCIA}, {VERTICE_SEGUINTE}, {RAIO}, {DESENVOLVIMENTO}, {CORDA}, {AREA}, {AREA_EXTENSO} (área por extenso), {PERIMETRO}. Trechos entre [ ] somem quando um marcador interno está vazio."/>
                     <Label Content="Pasta padrão dos memoriais:" Margin="0,8,0,0"/>
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Content="Escolher…" Click="OutputPick_Click"/>

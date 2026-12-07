@@ -23,6 +23,41 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.17 – memorial descritivo e anuência no padrão de cartório
+
+O memorial descritivo e a declaração de anuência de confrontantes agora têm **layout formal de documento para cartório**. O visual
+"moderno" (faixas azuis, fundos coloridos, texto cinza) saiu.
+
+**Visual dos dois documentos**
+- **Preto e branco**: sem cores, sem fundos e sem faixas. Tabelas com linha preta fina e cabeçalho em negrito.
+- **Times New Roman 12**, texto **justificado** com entrelinha 1,5 e recuo de 1,25 cm na primeira linha do parágrafo.
+- **Margens ABNT**: 3 cm em cima e à esquerda, 2 cm embaixo e à direita, em papel A4.
+- **Seções em MAIÚSCULAS e negrito**, numeradas.
+- **Rodapé** com o nome do documento à esquerda e ***Folha X de Y*** à direita, em todas as folhas.
+
+**Memorial descritivo**
+- Abre com a seção **IDENTIFICAÇÃO DO IMÓVEL**, em linhas "RÓTULO: valor" (PROPRIETÁRIO(S), CPF/CNPJ, IMÓVEL, ENDEREÇO,
+  MATRÍCULA Nº, CARTÓRIO, MUNICÍPIO/UF, COMARCA, ÁREA, PERÍMETRO…), só com os campos preenchidos. Antes era um quadro com fundo.
+- **Área por extenso**, como pede o cartório: *360,50 m² (trezentos e sessenta metros quadrados e cinquenta decímetros quadrados)*.
+  Ela aparece na identificação e no fechamento da descrição do perímetro. Só sai quando a área é mostrada em m² e num único valor;
+  em hectares, ou com local e UTM juntos, fica só o número.
+- Quadros de coordenadas e de segmentos com o título centralizado acima.
+- **Encerramento formal** antes da data: *"É o que se tem a descrever. O presente memorial descritivo vai datado e assinado pelo
+  responsável técnico."* A data e a assinatura do responsável técnico ficam sempre juntas.
+
+**Declaração de anuência de confrontante**
+- Uma declaração por confrontante, com as seções **1. IMÓVEL OBJETO DO LEVANTAMENTO**, **2. CONFRONTANTE** e **3. DECLARAÇÃO**.
+  A qualificação vem em linhas "RÓTULO: valor".
+- Texto da declaração com a **divisa comum** num quadro (segmento, lado, azimute, distância e as coordenadas do início e do fim).
+- Fecho *"Por ser expressão da verdade, firmo a presente declaração."*, local e data.
+- Assinaturas do confrontante, do proprietário, dos cônjuges (se houver) e da **1ª e 2ª testemunhas**, cada uma com espaço para nome
+  e CPF. O fecho, a data e as assinaturas ficam juntos na mesma folha.
+- **Observação** sobre o reconhecimento de firma, quando o cartório exigir.
+
+**Modelo próprio do Word:** quem usa um modelo próprio do memorial (*Configurações › Memorial*) continua com ele. Para o visual de
+cartório, exporte o modelo padrão de novo. **Frases próprias do memorial:** se você salvou as frases-modelo, o fechamento só ganha a
+área por extenso depois de incluir `[ ({AREA_EXTENSO})]` depois de `{AREA}` na frase de fechamento.
+
 ## Novidades da versão 1.16.1 – pranchas sem grade de coordenadas
 
 - **Sem grade nas pranchas**: saíram as **linhas de fundo** da grade de coordenadas e os **valores nas bordas** do mapa
@@ -1044,7 +1079,7 @@ Atalhos de teclado*; pesquise "GeoPoint" ou filtre por *Ferramentas externas*). 
 
 **Frases da descrição** – *Exportar frases padrão…* gera um JSON editável. Marcadores: `{VERTICE}`, `{COORDENADAS}`,
 `{CONFRONTANTE}`, `{DIRECAO}` ("azimute de …" ou "rumo de …"), `{DISTANCIA}`, `{VERTICE_SEGUINTE}`, `{COORDENADAS_SEGUINTE}`,
-`{RAIO}`, `{ANGULO_CENTRAL}`, `{DESENVOLVIMENTO}`, `{CORDA}`, `{AREA}`, `{PERIMETRO}` e, na frase `Referencial`, `{SISTEMA}`
+`{RAIO}`, `{ANGULO_CENTRAL}`, `{DESENVOLVIMENTO}`, `{CORDA}`, `{AREA}`, `{AREA_EXTENSO}` (área por extenso), `{PERIMETRO}` e, na frase `Referencial`, `{SISTEMA}`
 (datum, projeção, fuso e meridiano central). Trechos entre `[ ]` somem quando um marcador interno está vazio
 (ex.: `[ confrontando com {CONFRONTANTE},]`). Deixe `Referencial` vazio para não usar a frase do referencial.
 
