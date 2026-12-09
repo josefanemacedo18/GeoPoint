@@ -17,6 +17,12 @@ public enum LotUse
     AreaNaoEdificavel = 8,
     Remanescente = 9,
     Outro = 10,
+    /// <summary>Lote privativo (unidade autônoma) de condomínio de lotes.</summary>
+    UnidadePrivativa = 11,
+    /// <summary>Área comum de condomínio (lazer, portaria, área verde interna).</summary>
+    AreaComum = 12,
+    /// <summary>Via privada (interna) de condomínio de lotes.</summary>
+    ViaPrivada = 13,
 }
 
 public enum LotStatus { Ativo = 0, Arquivado = 1 }
@@ -115,6 +121,9 @@ public static class LotUseInfo
         LotUse.ReservaLegal => "Reserva legal",
         LotUse.AreaNaoEdificavel => "Área não edificável",
         LotUse.Remanescente => "Remanescente",
+        LotUse.UnidadePrivativa => "Unidade privativa",
+        LotUse.AreaComum => "Área comum",
+        LotUse.ViaPrivada => "Via privada",
         _ => "Outro",
     };
 
@@ -134,10 +143,19 @@ public static class LotUseInfo
         LotUse.ReservaLegal => (30, 110, 50),
         LotUse.AreaNaoEdificavel => (230, 90, 90),
         LotUse.Remanescente => (210, 180, 140),
+        LotUse.UnidadePrivativa => (250, 190, 120),
+        LotUse.AreaComum => (150, 210, 170),
+        LotUse.ViaPrivada => (185, 185, 160),
         _ => (180, 140, 210),
     };
 
     public static IReadOnlyList<LotUse> All { get; } = Enum.GetValues<LotUse>();
+
+    /// <summary>Usos do condomínio de lotes (unidades, áreas comuns e vias privadas).</summary>
+    public static bool IsCondominio(LotUse u) => u is LotUse.UnidadePrivativa or LotUse.AreaComum or LotUse.ViaPrivada;
+
+    /// <summary>Usos que são lotes para edificar (regras de área e testada mínimas).</summary>
+    public static bool IsBuildable(LotUse u) => u is LotUse.Lote or LotUse.UnidadePrivativa;
 }
 
 public static class PrecisionInfo
@@ -228,14 +246,22 @@ public sealed class EdgeInfo
     public bool Testada { get; set; }
     /// <summary>Recuo/afastamento (m) para cálculo de área edificável.</summary>
     public double? Recuo { get; set; }
+    /// <summary>Tipo de limite do INCRA (LA1…LA7 artificiais, LN1…LN6 naturais); vazio = não informado.</summary>
+    public string TipoLimite { get; set; } = "";
+    /// <summary>CNS do cartório da matrícula do confrontante (SIGEF/anuência).</summary>
+    public string ConfrontanteCns { get; set; } = "";
+    /// <summary>Matrícula do imóvel confrontante (texto; o lote do projeto usa a matrícula dele).</summary>
+    public string ConfrontanteMatricula { get; set; } = "";
 
     public bool IsEmpty =>
-        string.IsNullOrWhiteSpace(Confrontante) && Tipo == ConfrontanteTipo.Texto && !Testada && Recuo is null && Lado == LadoLote.Automatico;
+        string.IsNullOrWhiteSpace(Confrontante) && Tipo == ConfrontanteTipo.Texto && !Testada && Recuo is null && Lado == LadoLote.Automatico &&
+        string.IsNullOrWhiteSpace(TipoLimite) && string.IsNullOrWhiteSpace(ConfrontanteCns) && string.IsNullOrWhiteSpace(ConfrontanteMatricula);
 
     public EdgeInfo CloneAt(Vec2 mid) => new()
     {
         MX = mid.X, MY = mid.Y, Confrontante = Confrontante, Tipo = Tipo, LotId = LotId, ViaId = ViaId,
         Lado = Lado, Testada = Testada, Recuo = Recuo,
+        TipoLimite = TipoLimite, ConfrontanteCns = ConfrontanteCns, ConfrontanteMatricula = ConfrontanteMatricula,
     };
 }
 
@@ -270,6 +296,12 @@ public sealed class ViaRecord
     /// a rua é desenhada a partir delas: a pista (Largura) vai do meio-fio até o meio-fio oposto.
     /// </summary>
     public List<List<PointDto>> MeioFio { get; set; } = new();
+    /// <summary>Via existente, projetada (aberta pelo loteamento) ou prolongamento.</summary>
+    public ViaSituacao Situacao { get; set; } = ViaSituacao.Existente;
+    /// <summary>Via de uso controlado (loteamento de acesso controlado): continua pública, com permissão de uso.</summary>
+    public bool AcessoControlado { get; set; }
+    /// <summary>Via privada de condomínio de lotes (não é doada ao município).</summary>
+    public bool Privada { get; set; }
     public override string ToString() => Nome;
 }
 
@@ -347,6 +379,16 @@ public sealed class LotRecord
     public void CopyOwnersFrom(LotRecord other) => SetOwners(Owners.ForEdit(other.Proprietarios, other.Proprietario, other.Documento));
     public double? AreaTitulo { get; set; }
     public double? PerimetroTitulo { get; set; }
+    /// <summary>Medidas e descrição do título (retificação de área).</summary>
+    public TitleRecord Titulo { get; set; } = new();
+    /// <summary>Cadeia de titularidade (atos da matrícula).</summary>
+    public List<TitularidadeEntry> Cadeia { get; set; } = new();
+    /// <summary>Documentos com validade (CCIR, CAR, certidões…).</summary>
+    public List<CertidaoRecord> Certidoes { get; set; } = new();
+    /// <summary>Ocupantes da unidade (REURB).</summary>
+    public List<OccupantRecord> Ocupantes { get; set; } = new();
+    /// <summary>Fração ideal informada (0–1) para condomínio de lotes com critério manual.</summary>
+    public double? FracaoIdeal { get; set; }
 
     public List<EdgeDto> Outer { get; set; } = new();
     public List<List<EdgeDto>> Holes { get; set; } = new();
@@ -434,6 +476,21 @@ public sealed class BuildingRecord
     /// <summary>Área construída informada (todos os pavimentos); null = área de projeção × pavimentos.</summary>
     public double? AreaConstruidaInformada { get; set; }
     public string Observacoes { get; set; } = "";
+    // Averbação de construção/demolição.
+    public BuildingStatus Situacao { get; set; } = BuildingStatus.AAverbar;
+    /// <summary>Alvará de construção (ou de demolição).</summary>
+    public string Alvara { get; set; } = "";
+    public DateTime? AlvaraData { get; set; }
+    /// <summary>Projeto/planta aprovada (número do processo).</summary>
+    public string PlantaAprovada { get; set; } = "";
+    public string HabiteSe { get; set; } = "";
+    public DateTime? HabiteSeData { get; set; }
+    /// <summary>CND da obra (Receita Federal) / CNO.</summary>
+    public string Cnd { get; set; } = "";
+    public string Cno { get; set; } = "";
+    public DateTime? DataConclusao { get; set; }
+    /// <summary>Tipo construtivo ("alvenaria", "madeira", "mista").</summary>
+    public string Construcao { get; set; } = "";
     public List<EdgeDto> Outer { get; set; } = new();
     /// <summary>Linhas do Revit que formam a edificação (UniqueId).</summary>
     public List<string> SourceIds { get; set; } = new();
@@ -598,12 +655,15 @@ public sealed class ProjectInfo
     public string Cep { get; set; } = "";
     /// <summary>Imagem de localização usada no carimbo das pranchas.</summary>
     public string ImagemLocalizacao { get; set; } = "";
+    /// <summary>Dados do georreferenciamento (SIGEF, quadro de marcos).</summary>
+    public GeorefInfo Georref { get; set; } = new();
 
+    /// <summary>Situações das versões anteriores e os procedimentos do catálogo (1.18).</summary>
     public static IReadOnlyList<string> Situacoes { get; } = new[]
     {
         "Regularização", "Desmembramento", "Remembramento", "Unificação", "Desdobro", "Retificação de área",
         "Usucapião", "Loteamento", "Condomínio", "Levantamento planimétrico",
-    };
+    }.Concat(GeoPoint.Core.Processes.ProcedureCatalog.All.Select(p => p.Nome)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 }
 
 public sealed class OperationRecord
@@ -642,8 +702,8 @@ public static class ProcedureNames
 {
     public static IReadOnlyList<string> For(OperationType t) => t switch
     {
-        OperationType.Desmembramento => new[] { "Desmembramento", "Desdobro" },
-        OperationType.Remembramento => new[] { "Remembramento", "Unificação" },
+        OperationType.Desmembramento => new[] { "Desmembramento", "Desdobro", "Desmembramento de gleba" },
+        OperationType.Remembramento => new[] { "Remembramento", "Unificação", "Remembramento de glebas", "Unificação de glebas" },
         _ => new[] { "Parcelamento" },
     };
 
@@ -670,7 +730,7 @@ public static class ProcedureNames
             System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) == 0;
 
     /// <summary>Verbo no infinitivo: "desmembrar", "desdobrar", "remembrar", "unificar".</summary>
-    public static string Infinitive(string nome) => Key(nome) switch
+    public static string Infinitive(string nome) => BaseKey(nome) switch
     {
         "desdobro" => "desdobrar",
         "remembramento" => "remembrar",
@@ -686,10 +746,19 @@ public static class ProcedureNames
     public static string ParticipleMasculine(string nome) { var s = Infinitive(nome)[..^2] + "ado"; return char.ToUpperInvariant(s[0]) + s[1..]; }
 
     /// <summary>"registrado" ou "registrada" conforme o gênero do nome (a unificação).</summary>
-    public static string Registered(string nome) => nome + (Key(nome) == "unificacao" ? " registrada" : " registrado");
+    public static string Registered(string nome) => nome + (BaseKey(nome) == "unificacao" ? " registrada" : " registrado");
 
     /// <summary>Com artigo: "do desmembramento", "do desdobro", "do remembramento", "da unificação".</summary>
-    public static string WithArticle(string nome) => (Key(nome) == "unificacao" ? "da " : "do ") + nome.ToLowerInvariant();
+    public static string WithArticle(string nome) => (BaseKey(nome) == "unificacao" ? "da " : "do ") + nome.ToLowerInvariant();
+
+    /// <summary>O nome sem o complemento "de gleba(s)" (o verbo e o gênero são os do procedimento base).</summary>
+    private static string BaseKey(string nome)
+    {
+        var k = Key(nome);
+        foreach (var suf in new[] { " de glebas", " de gleba" })
+            if (k.EndsWith(suf, StringComparison.Ordinal)) return k[..^suf.Length].Trim();
+        return k;
+    }
 
     private static string Key(string nome) =>
         new string(nome.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
@@ -717,6 +786,8 @@ public sealed class FaseRecord
     /// <summary>Registro de vértices da fase.</summary>
     public List<VertexRecord> Vertices { get; set; } = new();
     public Dictionary<string, int> QuadraVertexCounters { get; set; } = new();
+    /// <summary>Dados dos vértices (marco, código INCRA, método, precisões) pela posição (chave "x;y", como as altitudes).</summary>
+    public Dictionary<string, MarcoRecord> Marcos { get; set; } = new();
 
     [JsonIgnore]
     public string Label => $"Fase {Numero} – {Nome}";
@@ -913,6 +984,45 @@ public sealed class ParcelProject
     public Dictionary<string, SheetImageChoice> SheetImages { get; set; } = new();
     /// <summary>2 = galeria (1.8); 0/1 = imagem por fase da 1.7 (convertida ao abrir).</summary>
     public int ImagesVersion { get; set; }
+    /// <summary>Procedimento e documentos de cada fase (1.18).</summary>
+    public List<ProcessRecord> Processos { get; set; } = new();
+    public List<ServidaoRecord> Servidoes { get; set; } = new();
+    public List<SuperficieRecord> Superficies { get; set; } = new();
+    public List<CondominioRecord> Condominios { get; set; } = new();
+    /// <summary>Registro das alterações (as mais recentes no fim; limitado a <see cref="AuditLimit"/>).</summary>
+    public List<AuditEntry> Audit { get; set; } = new();
+    public const int AuditLimit = 3000;
+
+    /// <summary>Processo da fase ativa (null = nenhum procedimento escolhido).</summary>
+    [JsonIgnore]
+    public ProcessRecord? Processo { get { var id = Fase.Id; return Processos.FirstOrDefault(x => x.FaseId == id); } }
+
+    /// <summary>Processo da fase ativa, criado se ainda não existir.</summary>
+    public ProcessRecord EnsureProcess()
+    {
+        var p = Processo;
+        if (p is not null) return p;
+        p = new ProcessRecord { FaseId = Fase.Id };
+        Processos.Add(p);
+        return p;
+    }
+
+    /// <summary>Acrescenta uma linha ao registro de alterações (descarta as mais antigas acima do limite).</summary>
+    public void Log(string action, string details = "", string? user = null, DateTime? when = null)
+    {
+        Audit ??= new();
+        Audit.Add(new AuditEntry { Date = when ?? DateTime.Now, User = user ?? SafeUser(), Action = action ?? "", Details = details ?? "" });
+        if (Audit.Count > AuditLimit) Audit.RemoveRange(0, Audit.Count - AuditLimit);
+    }
+
+    private static string SafeUser() { try { return Environment.UserName; } catch { return ""; } }
+
+    /// <summary>Dados do vértice na fase do lote (null = nenhum).</summary>
+    public MarcoRecord? MarcoAt(LotRecord lot, GeoPoint.Core.Geometry.Vec2 p)
+    {
+        var f = FindFase(lot.FaseId) ?? Fase;
+        return f.Marcos.TryGetValue(LotRecord.VertexKey(p), out var m) ? m : null;
+    }
 
     /// <summary>Edificações da fase ativa.</summary>
     [JsonIgnore] public IEnumerable<BuildingRecord> PhaseBuildings => Buildings.Where(b => b.FaseId == Fase.Id);

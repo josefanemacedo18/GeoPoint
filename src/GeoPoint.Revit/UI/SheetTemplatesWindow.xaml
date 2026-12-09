@@ -34,8 +34,8 @@
             <DockPanel Grid.Column="0">
                 <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Text="Modelos" Margin="0,0,0,4"/>
                 <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                    <Button Content="Novo retrato" Click="NewPortrait_Click" Margin="0,0,4,4"/>
-                    <Button Content="Novo paisagem" Click="NewLandscape_Click" Margin="0,0,4,4"/>
+                    <Button Content="Novo retrato" Click="NewPortrait_Click" Margin="0,0,4,4" ToolTip="Modelo padrão em retrato, no papel escolhido em Geral"/>
+                    <Button Content="Novo paisagem" Click="NewLandscape_Click" Margin="0,0,4,4" ToolTip="Modelo padrão em paisagem, no papel escolhido em Geral"/>
                     <Button Content="Duplicar" Click="Duplicate_Click" Margin="0,0,4,4"/>
                     <Button Content="Excluir" Click="Delete_Click" Margin="0,0,4,4"/>
                     <Button Content="Importar…" Click="Import_Click" Margin="0,0,4,4"/>
@@ -67,7 +67,7 @@
                             <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" x:Name="TDesc"/>
                             <Label Grid.Row="2" Content="Papel:"/>
                             <ComboBox Grid.Row="2" Grid.Column="1" x:Name="TPaper" SelectionChanged="Paper_Changed">
-                                <ComboBoxItem Content="A4"/><ComboBoxItem Content="A3"/><ComboBoxItem Content="A2"/><ComboBoxItem Content="A1"/>
+                                <ComboBoxItem Content="A4"/><ComboBoxItem Content="A3"/><ComboBoxItem Content="A2"/><ComboBoxItem Content="A1"/><ComboBoxItem Content="A0"/>
                             </ComboBox>
                             <Label Grid.Row="2" Grid.Column="2" Content="Orientação:"/>
                             <ComboBox Grid.Row="2" Grid.Column="3" x:Name="TOrient" SelectionChanged="Paper_Changed">

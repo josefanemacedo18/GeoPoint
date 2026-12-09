@@ -26,6 +26,9 @@ public sealed class RuleProfile
     /// <summary>Tolerância aceitável entre área medida e área do título (%).</summary>
     public double ToleranciaAreaTitulo { get; set; } = 5;
 
+    /// <summary>Tolerância das medidas lineares (frente, fundos, laterais) em relação ao título (%). 0 = a mesma da área.</summary>
+    public double ToleranciaMedidaTitulo { get; set; }
+
     /// <summary>Fração mínima de parcelamento rural (ha). 0 = não verificar.</summary>
     public double FracaoMinimaRuralHa { get; set; }
 

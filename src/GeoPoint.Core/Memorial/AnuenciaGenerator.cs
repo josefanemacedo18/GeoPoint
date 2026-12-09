@@ -105,7 +105,7 @@ public sealed class AnuenciaGenerator
             {
                 ConfrontanteTipo.Lote when g.Lote is not null => g.Lote.DisplayName + (_ctx.Project.EffectiveMatricula(g.Lote) is { Length: > 0 } gm ? $" – matrícula nº {gm}" : " – matrícula nº ________"),
                 ConfrontanteTipo.Via => $"{g.Nome} (logradouro público)",
-                _ => "Imóvel confrontante – matrícula nº ________",
+                _ => "Imóvel confrontante – matrícula nº " + First(g.Segments.Select(x => x.Info?.ConfrontanteMatricula).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)), "________"),
             };
 
             // Quadros: o imóvel e o confrontante
@@ -180,8 +180,12 @@ public sealed class AnuenciaGenerator
         return DocxPackage.Create(body, title: "Declaração de anuência de confrontantes", footerText: $"Declaração de anuência de confrontante – {lot.DisplayName}");
     }
 
+    /// <summary>Uma carta (arquivo) para cada confrontante: (nome do confrontante, documento).</summary>
+    public List<(string Nome, byte[] Bytes)> GenerateEach(LotRecord lot, IReadOnlyList<ConfrontanteGroup> groups, DateTime? date) =>
+        groups.Select(g => (g.Nome, Generate(lot, new[] { g }, date))).ToList();
+
     /// <summary>Assinaturas em duas colunas: linha, nome em negrito e as linhas de baixo. Itens vazios deixam o espaço em branco.</summary>
-    private static XElement SignatureGrid(IReadOnlyList<(string Name, string Detail)> items)
+    internal static XElement SignatureGrid(IReadOnlyList<(string Name, string Detail)> items)
     {
         var rows = new List<IReadOnlyList<CellSpec>>();
         for (int i = 0; i < items.Count; i += 2)

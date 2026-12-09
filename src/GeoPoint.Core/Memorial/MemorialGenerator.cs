@@ -24,6 +24,16 @@ public sealed class MemorialRequest
     public List<LotRecord> Lots { get; init; } = new();
     public OperationRecord? Operation { get; init; }
     public DateTime Date { get; init; } = DateTime.Today;
+    /// <summary>Título no lugar de "MEMORIAL DESCRITIVO" (procedimentos: minuta do direito de superfície…).</summary>
+    public string? TitleOverride { get; init; }
+    /// <summary>Subtítulo no lugar do automático (procedimento da fase).</summary>
+    public string? Subtitle { get; init; }
+    /// <summary>Parágrafos de abertura (antes da descrição).</summary>
+    public List<string> Intro { get; init; } = new();
+    /// <summary>Seções acrescentadas depois da descrição (quadros do procedimento, anuência…).</summary>
+    public List<XElement> Extra { get; init; } = new();
+    /// <summary>Incluir o quadro de marcos (tipo, código, método, precisão) de cada lote.</summary>
+    public bool IncludeMarcos { get; init; }
 }
 
 /// <summary>Gera o memorial descritivo (.docx) a partir dos lotes e do modelo.</summary>
@@ -31,6 +41,7 @@ public sealed class MemorialGenerator
 {
     /// <summary>Memorial do lote unido por remembramento: não cita matrícula (nem histórico).</summary>
     private bool _noMatricula;
+    private bool _includeMarcos;
     private bool _severalOwners;
     private bool _singleLot;
 
@@ -92,6 +103,7 @@ public sealed class MemorialGenerator
     {
         _warnings.Clear();
         _noMatricula = false;
+        _includeMarcos = req.IncludeMarcos;
         // Lotes de proprietários diferentes no mesmo memorial: cada seção mostra o seu.
         _singleLot = req.Kind == MemorialKind.Lotes && req.Lots.Count == 1;
         _severalOwners = req.Lots.Select(l => _ctx.Project.EffectiveOwner(l)).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
@@ -236,10 +248,16 @@ public sealed class MemorialGenerator
 
         // As "notas técnicas" do final do memorial foram retiradas (o sistema de referência consta no quadro de coordenadas).
 
+        // Procedimentos (1.18): abertura antes da descrição e quadros/anuência depois.
+        if (req.Intro.Count > 0)
+            corpo.InsertRange(0, req.Intro.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => Wml.Paragraph(Body, BoldMarked(t))));
+        corpo.AddRange(req.Extra);
+        if (!string.IsNullOrWhiteSpace(req.Subtitle)) subtitle = req.Subtitle.Trim().ToUpperInvariant();
+
         blocks["CORPO"] = corpo;
 
         string ownerName = _ctx.Project.EffectiveOwner(main);
-        values["TITULO"] = "MEMORIAL DESCRITIVO";
+        values["TITULO"] = string.IsNullOrWhiteSpace(req.TitleOverride) ? "MEMORIAL DESCRITIVO" : req.TitleOverride.Trim().ToUpperInvariant();
         values["SUBTITULO"] = subtitle;
         values["PROPRIETARIO"] = ownerName;
         values["DOCUMENTO"] = _ctx.Project.EffectiveDocumento(main);
@@ -435,6 +453,12 @@ public sealed class MemorialGenerator
             res.Add(CoordinateTable(r));
             res.Add(Wml.Paragraph(Caption, CaptionRun($"QUADRO DE SEGMENTOS E CONFRONTAÇÕES – {lot.DisplayName.ToUpperInvariant()}")));
             res.Add(SegmentTable(r));
+            res.Add(Wml.EmptyParagraph(6));
+        }
+        if (_includeMarcos)
+        {
+            res.Add(Wml.Paragraph(Caption, CaptionRun($"QUADRO DE MARCOS – {lot.DisplayName.ToUpperInvariant()}")));
+            res.Add(GeoPoint.Core.Processes.ProcessDocs.MarcoTable(_ctx, lot, _fmt));
             res.Add(Wml.EmptyParagraph(6));
         }
         return res;

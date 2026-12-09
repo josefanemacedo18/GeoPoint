@@ -42,6 +42,16 @@ public sealed class SheetTextStyles
     public double GradeMm { get; set; } = 1.8;
     /// <summary>Altura dos textos do desenho (distâncias, confrontantes...). 0 = a das Configurações de anotação.</summary>
     public double DesenhoMm { get; set; }
+
+    /// <summary>Multiplica todas as alturas por <paramref name="f"/> (arredonda a 0,1 mm; desenho 0 continua 0).</summary>
+    public void ScaleBy(double f)
+    {
+        if (f <= 0 || Math.Abs(f - 1) < 1e-9) return;
+        static double R(double v, double f) => Math.Round(v * f, 1, MidpointRounding.AwayFromZero);
+        TituloMm = R(TituloMm, f); SubtituloMm = R(SubtituloMm, f); CabecalhoMm = R(CabecalhoMm, f);
+        RotuloMm = R(RotuloMm, f); ValorMm = R(ValorMm, f); TabelaMm = R(TabelaMm, f); GradeMm = R(GradeMm, f);
+        if (DesenhoMm > 0) DesenhoMm = R(DesenhoMm, f);
+    }
 }
 
 public enum MapCorner { InferiorEsquerdo = 0, InferiorDireito = 1, SuperiorDireito = 2, SuperiorEsquerdo = 3 }
@@ -67,7 +77,7 @@ public sealed class SheetTemplate
     public DateTime Modified { get; set; } = DateTime.Now;
     public List<SheetTemplateVersion> History { get; set; } = new();
 
-    /// <summary>"A4", "A3" ou "A2".</summary>
+    /// <summary>"A4", "A3", "A2", "A1" ou "A0" (ver <see cref="Papers"/>).</summary>
     public string Paper { get; set; } = "A4";
     public SheetOrientation Orientation { get; set; } = SheetOrientation.Retrato;
     /// <summary>Margem esquerda (encadernação) e demais margens (mm).</summary>
@@ -153,16 +163,73 @@ public sealed class SheetTemplate
 
     [JsonIgnore] public IReadOnlyList<int> ScaleList => Scales.Count > 0 ? Scales.OrderBy(x => x).ToList() : SheetLayout.StandardScales;
 
+    /// <summary>Formatos de papel aceitos (série A da ISO 216 / ABNT NBR 10068), do menor ao maior.</summary>
+    public static readonly IReadOnlyList<string> Papers = new[] { "A4", "A3", "A2", "A1", "A0" };
+
+    /// <summary>Lados do formato em retrato (mm). Formato desconhecido = A4.</summary>
+    public static (double W, double H) PaperDims(string? paper) => (paper ?? "").Trim().ToUpperInvariant() switch
+    {
+        "A3" => (297.0, 420.0),
+        "A2" => (420.0, 594.0),
+        "A1" => (594.0, 841.0),
+        "A0" => (841.0, 1189.0),
+        _ => (210.0, 297.0),
+    };
+
+    /// <summary>Formato normalizado ("a3 " → "A3"; desconhecido → "A4").</summary>
+    public static string NormalizePaper(string? paper)
+    {
+        var p = (paper ?? "").Trim().ToUpperInvariant();
+        return Papers.Contains(p) ? p : "A4";
+    }
+
     public (double W, double H) PaperSize()
     {
-        var (a, b) = Paper.ToUpperInvariant() switch
-        {
-            "A3" => (297.0, 420.0),
-            "A2" => (420.0, 594.0),
-            "A1" => (594.0, 841.0),
-            _ => (210.0, 297.0),
-        };
+        var (a, b) = PaperDims(Paper);
         return Orientation == SheetOrientation.Paisagem ? (b, a) : (a, b);
+    }
+
+    /// <summary>
+    /// Fator dos textos em relação ao A4: cresce com a raiz do fator do papel (A3 ≈ 1,19; A2 ≈ 1,41; A1 ≈ 1,68; A0 = 2),
+    /// porque a folha maior é lida de mais longe, mas não precisa de letras do tamanho proporcional.
+    /// </summary>
+    public static double TextFactor(string? paper) { var (w, _) = PaperDims(paper); return Math.Sqrt(w / 210.0); }
+
+    /// <summary>Textos padrão para o formato (os do A4 multiplicados por <see cref="TextFactor"/>, arredondados a 0,1 mm).</summary>
+    public static SheetTextStyles DefaultStyles(string? paper)
+    {
+        var s = new SheetTextStyles();
+        s.ScaleBy(TextFactor(paper));
+        return s;
+    }
+
+    /// <summary>
+    /// Troca o papel e/ou a orientação: recalcula a moldura e os blocos (mantendo títulos, textos e visibilidade)
+    /// e, se <paramref name="rescaleText"/>, ajusta os textos na proporção entre os formatos.
+    /// </summary>
+    public void ChangePaper(string paper, SheetOrientation orientation, bool rescaleText = true)
+    {
+        paper = NormalizePaper(paper);
+        string oldPaper = NormalizePaper(Paper);
+        var old = Blocks;
+        Paper = paper;
+        Orientation = orientation;
+        if (Math.Abs(Margin - DefaultMargin(oldPaper)) < 1e-9) Margin = DefaultMargin(paper);   // margem padrão acompanha o papel
+        if (rescaleText && oldPaper != paper)
+        {
+            double f = TextFactor(paper) / TextFactor(oldPaper);
+            Styles.ScaleBy(f);
+            NorthSizeMm = Math.Clamp(Math.Round(NorthSizeMm * f), 6, 40);
+        }
+        var blocks = DefaultBlocks(this);
+        foreach (var b in blocks)
+        {
+            var o = old.FirstOrDefault(x => x.Kind == b.Kind);
+            if (o is null) continue;
+            b.Title = o.Title; b.Text = o.Text;
+            if (b.W > 0 && !(b.Kind == SheetBlockKind.Escritorio && o.W <= 0)) b.Visible = o.Visible;
+        }
+        Blocks = blocks;
     }
 
     public SheetBlock? Block(SheetBlockKind k) => Blocks.FirstOrDefault(b => b.Kind == k && b.Visible);
@@ -221,11 +288,23 @@ public sealed class SheetTemplate
 
     // ------------------------------------------------------------------ modelos padrão
 
+    /// <summary>Nome do modelo padrão: A4 mantém os nomes antigos; os demais formatos levam o papel no nome.</summary>
+    public static string DefaultName(SheetOrientation o, string paper = "A4")
+    {
+        paper = NormalizePaper(paper);
+        if (paper == "A4") return o == SheetOrientation.Paisagem ? "GeoPoint – Paisagem" : "GeoPoint – Padrão";
+        return $"GeoPoint – {paper} {(o == SheetOrientation.Paisagem ? "Paisagem" : "Retrato")}";
+    }
+
     public static SheetTemplate Default(SheetOrientation o = SheetOrientation.Retrato, string paper = "A4")
     {
+        paper = NormalizePaper(paper);
         var t = new SheetTemplate
         {
-            Name = o == SheetOrientation.Paisagem ? "GeoPoint – Paisagem" : "GeoPoint – Padrão",
+            Name = DefaultName(o, paper),
+            Styles = DefaultStyles(paper),
+            NorthSizeMm = Math.Clamp(Math.Round(14 * TextFactor(paper)), 6, 40),
+            Margin = DefaultMargin(paper),
             Description = "Modelo baseado na folha \"SITUAÇÃO ATUAL – FOLHA 02\": mapa, norte, tabela de coordenadas, " +
                           "identificação e propriedade, registro e localização, quadro de áreas, assinaturas, convenções, orientação e croqui.",
             Paper = paper, Orientation = o,
@@ -237,8 +316,14 @@ public sealed class SheetTemplate
     /// <summary>Blocos na disposição padrão para o papel, a orientação e as margens do modelo.</summary>
     public static List<SheetBlock> DefaultBlocks(SheetTemplate t) => t.Orientation == SheetOrientation.Paisagem ? LandscapeBlocks(t) : PortraitBlocks(t);
 
-    /// <summary>Fator de tamanho do papel em relação ao A4 (blocos maiores em A3/A2).</summary>
-    private static double PaperFactor(SheetTemplate t) { var (w, h) = t.PaperSize(); return Math.Min(w, h) / 210.0; }
+    /// <summary>
+    /// Fator dos blocos em relação ao A4: o mesmo dos textos (<see cref="TextFactor"/>), para o conteúdo ocupar o bloco
+    /// como no A4; o que sobra do papel maior vai para o mapa.
+    /// </summary>
+    private static double PaperFactor(SheetTemplate t) => TextFactor(t.Paper);
+
+    /// <summary>Margens da ABNT NBR 10068: 25 mm à esquerda; 10 mm nas demais em A0 e A1, 7 mm em A2, A3 e A4.</summary>
+    public static double DefaultMargin(string? paper) => NormalizePaper(paper) is "A0" or "A1" ? 10 : 7;
 
     private static List<SheetBlock> PortraitBlocks(SheetTemplate t)
     {
@@ -365,6 +450,10 @@ public static class SheetTemplateLibrary
         catch { }
         if (!res.Any(t => t.Name == SheetTemplate.Default().Name)) res.Insert(0, SheetTemplate.Default());
         if (!res.Any(t => t.Name == SheetTemplate.Default(SheetOrientation.Paisagem).Name)) res.Add(SheetTemplate.Default(SheetOrientation.Paisagem));
+        // Modelos padrão dos formatos maiores (A3 a A0), em retrato e paisagem.
+        foreach (var paper in SheetTemplate.Papers.Skip(1))
+            foreach (var o in new[] { SheetOrientation.Retrato, SheetOrientation.Paisagem })
+                if (!res.Any(t => t.Name == SheetTemplate.DefaultName(o, paper))) res.Add(SheetTemplate.Default(o, paper));
         return res;
     }
 
@@ -454,6 +543,7 @@ public static class SheetTemplateLibrary
     public static SheetTemplate Normalize(SheetTemplate t)
     {
         t.Styles ??= new SheetTextStyles();
+        t.Paper = SheetTemplate.NormalizePaper(t.Paper);
         t.Blocks ??= new();
         t.History ??= new();
         t.Scales ??= new();

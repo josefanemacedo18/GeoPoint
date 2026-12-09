@@ -80,6 +80,9 @@ public static class ProjectValidator
             if (missing.Count > 0)
                 res.Add(new ValidationIssue { Severity = DiagnosticSeverity.Warning, Category = "Operações", Message = $"{op.Label}: {missing.Count} lote(s) da operação foram excluídos." });
         }
+        // Procedimento da fase (1.18): documentos, título, marcos, condomínio, servidão, vias, REURB, validade de documentos.
+        try { res.AddRange(GeoPoint.Core.Processes.ProcessValidator.Validate(ctx)); }
+        catch (Exception ex) { res.Add(new ValidationIssue { Severity = DiagnosticSeverity.Warning, Category = "Processo", Message = "Falha na verificação do procedimento: " + ex.Message }); }
         return res;
     }
 

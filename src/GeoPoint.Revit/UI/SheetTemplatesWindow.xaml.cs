@@ -68,7 +68,7 @@ public partial class SheetTemplatesWindow : Window
         _loading = true;
         _cur = t.Clone();
         TName.Text = _cur.Name; TDesc.Text = _cur.Description;
-        TPaper.SelectedIndex = Math.Max(0, new[] { "A4", "A3", "A2", "A1" }.ToList().IndexOf(_cur.Paper.ToUpperInvariant()));
+        TPaper.SelectedIndex = Math.Max(0, SheetTemplate.Papers.ToList().IndexOf(SheetTemplate.NormalizePaper(_cur.Paper)));
         TOrient.SelectedIndex = _cur.Orientation == SheetOrientation.Paisagem ? 1 : 0;
         TMarginL.Text = N(_cur.MarginLeft); TMargin.Text = N(_cur.Margin); TGap.Text = N(_cur.Gap);
         TNorth.SelectedIndex = (int)_cur.NorthCorner; TNorthMm.Text = N(_cur.NorthSizeMm);
@@ -148,9 +148,29 @@ public partial class SheetTemplatesWindow : Window
     private void Paper_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || _cur is null) return;
+        string oldPaper = _cur.Paper; var oldOrient = _cur.Orientation;
         if (!Collect()) return;
+        string paper = _cur.Paper; var orient = _cur.Orientation;
+        if (!string.Equals(SheetTemplate.NormalizePaper(oldPaper), SheetTemplate.NormalizePaper(paper), StringComparison.Ordinal) || oldOrient != orient)
+        {
+            var ans = MessageBox.Show(this,
+                $"Papel/orientação: {oldPaper} {oldOrient} → {paper} {orient}.\n\n" +
+                "Recalcular os blocos para o novo papel e ajustar os tamanhos dos textos e do norte?\n" +
+                "(Títulos, textos e visibilidade dos blocos são mantidos.)\n\nNão = só troca o papel; os blocos ficam onde estão.",
+                "GeoPoint", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (ans == MessageBoxResult.Yes)
+            {
+                _cur.Paper = oldPaper; _cur.Orientation = oldOrient;
+                _cur.ChangePaper(paper, orient, rescaleText: true);
+                Load(_cur);
+                return;
+            }
+        }
         RefreshPreview();
     }
+
+    /// <summary>Papel escolhido em Geral (para os botões "Novo").</summary>
+    private string ChosenPaper() => (TPaper.SelectedItem as ComboBoxItem)?.Content as string ?? "A4";
 
     private void ResetBlocks_Click(object sender, RoutedEventArgs e)
     {
@@ -210,8 +230,8 @@ public partial class SheetTemplatesWindow : Window
         catch (Exception ex) { Fmt.Msg("Não foi possível criar: " + ex.Message, icon: MessageBoxImage.Error); }
     }
 
-    private void NewPortrait_Click(object sender, RoutedEventArgs e) { var t = SheetTemplate.Default(); t.Name = UniqueName("Novo modelo retrato"); Create(t); }
-    private void NewLandscape_Click(object sender, RoutedEventArgs e) { var t = SheetTemplate.Default(SheetOrientation.Paisagem); t.Name = UniqueName("Novo modelo paisagem"); Create(t); }
+    private void NewPortrait_Click(object sender, RoutedEventArgs e) { var p = ChosenPaper(); var t = SheetTemplate.Default(SheetOrientation.Retrato, p); t.Name = UniqueName($"Novo modelo {p} retrato"); Create(t); }
+    private void NewLandscape_Click(object sender, RoutedEventArgs e) { var p = ChosenPaper(); var t = SheetTemplate.Default(SheetOrientation.Paisagem, p); t.Name = UniqueName($"Novo modelo {p} paisagem"); Create(t); }
 
     private void Duplicate_Click(object sender, RoutedEventArgs e)
     {

@@ -121,7 +121,7 @@ public static class RuleChecker
     public static void CheckLot(LoteLinha line, LotReport r, RuleProfile rules, string tipoImovel)
     {
         var l = line.Lot;
-        if (l.Uso == LotUse.Lote)
+        if (LotUseInfo.IsBuildable(l.Uso))
         {
             if (rules.AreaMinimaLote > 0 && r.AreaShown + 1e-9 < rules.AreaMinimaLote)
                 line.Problemas.Add($"Área {r.AreaShown:0.00} m² menor que o mínimo ({rules.AreaMinimaLote:0.##} m²).");
