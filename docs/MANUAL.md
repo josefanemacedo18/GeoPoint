@@ -23,6 +23,12 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Correção da versão 1.18.1
+
+- Na 1.18.0, com o Windows em português, a faixa do GeoPoint parava em **Dados do Imóvel** (o ícone do botão *Processo* tinha um
+  número decimal escrito com vírgula, e o erro interrompia a criação dos demais botões). Corrigido; além disso, cada botão agora é
+  criado separadamente – se um falhar, os outros aparecem e o erro vai para o registro em `%AppData%\GeoPoint\`.
+
 ## Novidades da versão 1.18 – processos de lotes e glebas e pranchas de A4 a A0
 
 ### Botão **Processo** (painel Lotes)

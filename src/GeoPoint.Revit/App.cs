@@ -104,13 +104,19 @@ public sealed class App : IExternalApplication
 
     private static void Add(RibbonPanel panel, string text, Type cmd, string tooltip, IconKind icon)
     {
-        var data = new PushButtonData("GP_" + cmd.Name, text, AssemblyPath, cmd.FullName)
+        // Cada botão por conta própria: um erro (ex.: no ícone) não pode derrubar o resto da faixa.
+        try
         {
-            ToolTip = tooltip,
-            LargeImage = Icons.Create(icon, 32),
-            Image = Icons.Create(icon, 16),
-        };
-        panel.AddItem(data);
+            var data = new PushButtonData("GP_" + cmd.Name, text, AssemblyPath, cmd.FullName) { ToolTip = tooltip };
+            try
+            {
+                data.LargeImage = Icons.Create(icon, 32);
+                data.Image = Icons.Create(icon, 16);
+            }
+            catch (Exception ex) { Logger.Error($"Ícone do botão {cmd.Name}", ex); }   // o botão fica, sem ícone
+            panel.AddItem(data);
+        }
+        catch (Exception ex) { Logger.Error($"Botão {cmd.Name}", ex); }
     }
 }
 
@@ -284,7 +290,16 @@ public static class Icons
                 for (int i = 0; i < 3; i++)
                 {
                     double y = 13 + i * 5.5;
-                    dc.DrawGeometry(null, P(Green, 1.8), Geometry.Parse($"M 9,{y} L 10.5,{y + 1.5} L 13,{y - 1.5}"));
+                    // Sem texto de geometria: no Revit em português "18.5" viraria "18,5" e quebraria o caminho.
+                    var check = new StreamGeometry();
+                    using (var g = check.Open())
+                    {
+                        g.BeginFigure(new Point(9, y), false, false);
+                        g.LineTo(new Point(10.5, y + 1.5), true, true);
+                        g.LineTo(new Point(13, y - 1.5), true, true);
+                    }
+                    check.Freeze();
+                    dc.DrawGeometry(null, P(Green, 1.8), check);
                     dc.DrawLine(P(Gray, 1.6), new Point(15, y), new Point(23, y));
                 }
                 break;
