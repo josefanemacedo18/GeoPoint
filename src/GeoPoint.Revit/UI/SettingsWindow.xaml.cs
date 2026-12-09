@@ -146,6 +146,10 @@ public partial class SettingsWindow : Window
         TechCouncil.Text = t.Conselho;
         TechReg.Text = t.Registro;
         TechCompany.Text = t.Empresa;
+        TechCred.Text = t.CodigoCredenciado;
+        ValidityDays.Text = _s.ValidityWarningDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ProcTexts.ItemsSource = GeoPoint.Core.Processes.ProcessTexts.Defaults;
+        if (ProcTexts.Items.Count > 0) ProcTexts.SelectedIndex = 0;
 
         var tm = m.CustomTm;
         TmName.Text = tm.CustomName;
@@ -313,6 +317,7 @@ public partial class SettingsWindow : Window
         PRb.Text = Fmt.Raw(p.RecuoFundos, 2);
         PTol.Text = Fmt.Raw(p.ToleranciaAreaTitulo, 2);
         PFmp.Text = Fmt.Raw(p.FracaoMinimaRuralHa, 4);
+        PTolMed.Text = Fmt.Raw(p.ToleranciaMedidaTitulo, 2);
     }
 
     private bool CommitProfile()
@@ -335,6 +340,7 @@ public partial class SettingsWindow : Window
         if (!Read(PRb, "Recuo de fundos", out v)) return false; p.RecuoFundos = v;
         if (!Read(PTol, "Tolerância do título", out v)) return false; p.ToleranciaAreaTitulo = v;
         if (!Read(PFmp, "Fração mínima rural", out v)) return false; p.FracaoMinimaRuralHa = v;
+        if (!Read(PTolMed, "Tolerância das medidas do título", out v)) return false; p.ToleranciaMedidaTitulo = v;
         p.Name = PName.Text.Trim();
         p.Description = PDesc.Text.Trim();
         Profiles.Items.Refresh();
@@ -438,6 +444,12 @@ public partial class SettingsWindow : Window
         t.Conselho = TechCouncil.Text.Trim();
         t.Registro = TechReg.Text.Trim();
         t.Empresa = TechCompany.Text.Trim();
+        string cred = TechCred.Text.Trim().ToUpperInvariant();
+        if (cred.Length > 0 && !GeoPoint.Core.Processes.IncraRules.IsValidCredenciado(cred)) { Fmt.Msg("Código do credenciado no INCRA: 4 letras ou números.", icon: MessageBoxImage.Warning); return; }
+        t.CodigoCredenciado = cred;
+        if (!Fmt.ReadNum(ValidityDays, "Avisar vencimento", out double vd, 0, 365)) return;
+        _s.ValidityWarningDays = (int)Math.Round(vd);
+        SaveProcText();
 
         if (!Fmt.ReadNum(TmCm, "Meridiano central", out double cm, -180, 180)) return;
         if (!Fmt.ReadNum(TmK0, "Fator de escala k0", out double k0, 0.9, 1.1)) return;
@@ -489,5 +501,33 @@ public partial class SettingsWindow : Window
         _s.RuleProfiles = _profiles.ToList();
         if (_s.FindProfile(_s.DefaultRuleProfile)?.Name != _s.DefaultRuleProfile) _s.DefaultRuleProfile = _s.RuleProfiles[0].Name;
         DialogResult = true;
+    }
+
+    // ------------------------------------------------------------------ textos dos processos
+
+    private GeoPoint.Core.Processes.ProcessTexts.Entry? _procTextEntry;
+
+    private void SaveProcText()
+    {
+        if (_procTextEntry is not { } e) return;
+        string t = ProcText.Text ?? "";
+        if (string.IsNullOrWhiteSpace(t) || t.Trim() == e.Texto.Trim()) _s.ProcessTexts.Remove(e.Key);
+        else _s.ProcessTexts[e.Key] = t.Trim();
+    }
+
+    private void ProcTexts_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        SaveProcText();
+        _procTextEntry = ProcTexts.SelectedItem as GeoPoint.Core.Processes.ProcessTexts.Entry;
+        ProcText.Text = _procTextEntry is null ? "" : GeoPoint.Core.Processes.ProcessTexts.Get(_s, _procTextEntry.Key);
+    }
+
+    private void ProcText_LostFocus(object sender, RoutedEventArgs e) => SaveProcText();
+
+    private void ProcTextReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_procTextEntry is null) return;
+        _s.ProcessTexts.Remove(_procTextEntry.Key);
+        ProcText.Text = _procTextEntry.Texto;
     }
 }

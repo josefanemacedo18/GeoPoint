@@ -138,6 +138,8 @@ public static class NativeElements
         new("GP_Testada", new Guid("3F2B6E1A-7C44-4D3B-9E21-0A1B2C3D4E08"), SpecTypeId.Length, "Testada calculada pelo GeoPoint"),
         new("GP_AreaLiquida", new Guid("3F2B6E1A-7C44-4D3B-9E21-0A1B2C3D4E09"), SpecTypeId.Area, "Área líquida (GeoPoint)"),
         new("GP_Id", new Guid("3F2B6E1A-7C44-4D3B-9E21-0A1B2C3D4E0A"), SpecTypeId.String.Text, "Identificador interno do GeoPoint"),
+        new("GP_Procedimento", new Guid("3F2B6E1A-7C44-4D3B-9E21-0A1B2C3D4E0B"), SpecTypeId.String.Text, "Procedimento da fase (GeoPoint)"),
+        new("GP_FracaoIdeal", new Guid("3F2B6E1A-7C44-4D3B-9E21-0A1B2C3D4E0C"), SpecTypeId.Number, "Fração ideal no condomínio (GeoPoint)"),
     };
 
     /// <summary>Garante os parâmetros compartilhados nas categorias indicadas. Dentro de transação.</summary>
@@ -185,7 +187,7 @@ public static class NativeElements
         return warnings;
     }
 
-    public static void SetParameters(Element e, LotRecord lot, LotReport rep)
+    public static void SetParameters(Element e, LotRecord lot, LotReport rep, string procedimento = "")
     {
         void S(string name, string value) { try { var p = e.get_Parameter(Params.First(x => x.Name == name).Guid); if (p is not null && !p.IsReadOnly) p.Set(value ?? ""); } catch { } }
         void D(string name, double internalValue) { try { var p = e.get_Parameter(Params.First(x => x.Name == name).Guid); if (p is not null && !p.IsReadOnly) p.Set(internalValue); } catch { } }
@@ -199,6 +201,8 @@ public static class NativeElements
         D("GP_Perimetro", rep.PerimeterShown / RvtUnits.FtToM);
         D("GP_Testada", rep.Testada / RvtUnits.FtToM);
         D("GP_AreaLiquida", rep.AreaLiquida / RvtUnits.SqFtToSqM);
+        S("GP_Procedimento", procedimento);
+        if (lot.FracaoIdeal is double fi) D("GP_FracaoIdeal", fi);
     }
 
     /// <summary>Cria/atualiza a linha de propriedade nativa do lote. Devolve a área calculada pelo Revit (m²) ou null.</summary>

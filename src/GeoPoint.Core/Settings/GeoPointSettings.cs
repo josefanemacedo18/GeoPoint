@@ -319,8 +319,6 @@ public sealed class GeoPointSettings
     public string LastExportFolder { get; set; } = "";
     /// <summary>Textos dos documentos dos processos alterados pelo usuário (chave → texto); os demais usam o padrão.</summary>
     public Dictionary<string, string> ProcessTexts { get; set; } = new();
-    /// <summary>Gravar área e perímetro dos lotes em parâmetros compartilhados do Revit (nas linhas de propriedade e hachuras).</summary>
-    public bool WriteSharedParameters { get; set; }
     /// <summary>Dias de antecedência para avisar o vencimento de documentos.</summary>
     public int ValidityWarningDays { get; set; } = 15;
 

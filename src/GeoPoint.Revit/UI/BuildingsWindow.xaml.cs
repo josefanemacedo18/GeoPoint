@@ -49,6 +49,15 @@ public sealed class BuildingRow : Notify
             Recalc();
         }
     }
+    // Averbação (1.18).
+    public BuildingStatus Averbacao { get => Building.Situacao; set { Building.Situacao = value; OnChanged(); } }
+    public string Alvara { get => Building.Alvara; set { Building.Alvara = (value ?? "").Trim(); OnChanged(); } }
+    public DateTime? AlvaraData { get => Building.AlvaraData; set { Building.AlvaraData = value; OnChanged(); } }
+    public string HabiteSe { get => Building.HabiteSe; set { Building.HabiteSe = (value ?? "").Trim(); OnChanged(); } }
+    public DateTime? HabiteSeData { get => Building.HabiteSeData; set { Building.HabiteSeData = value; OnChanged(); } }
+    public string Cnd { get => Building.Cnd; set { Building.Cnd = (value ?? "").Trim(); OnChanged(); } }
+    public string Cno { get => Building.Cno; set { Building.Cno = (value ?? "").Trim(); OnChanged(); } }
+    public DateTime? DataConclusao { get => Building.DataConclusao; set { Building.DataConclusao = value; OnChanged(); } }
     public string AreaText => Report is null ? "–" : Fmt.N(Report.Area, 2);
     public string ToText => Report is null ? "–" : Fmt.N(Report.TaxaOcupacao, 2);
     public string MinText => Report is null || Report.Afastamentos.Count == 0 ? "–" : Fmt.N(Report.MenorAfastamento, 2) + " m";
@@ -73,6 +82,8 @@ public partial class BuildingsWindow : Window
     public BuildingsWindow(ProjectContext ctx, IEnumerable<BuildingRecord> buildings, ISet<string> removed, string? selectId, bool setbacks)
     {
         InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage("pt-BR");
+        AddAverbacaoColumns();
         _ctx = ctx;
         _fmt = new ValueFormatter(ctx.Settings.Format);
         _removed = new HashSet<string>(removed);
@@ -147,4 +158,25 @@ public partial class BuildingsWindow : Window
     private void Commit() { Grid.CommitEdit(); Grid.CommitEdit(); }
 
     private void Ok_Click(object sender, RoutedEventArgs e) { Commit(); Action = BuildingsAction.Save; DialogResult = true; }
+
+    /// <summary>Colunas da averbação de construção/demolição (situação, alvará, habite-se, CND/CNO, conclusão).</summary>
+    private void AddAverbacaoColumns()
+    {
+        System.Windows.Data.Binding B(string path, string? fmt = null) => new(path)
+        {
+            Mode = System.Windows.Data.BindingMode.TwoWay, UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.LostFocus, TargetNullValue = "", StringFormat = fmt,
+        };
+        Grid.Columns.Add(new DataGridComboBoxColumn
+        {
+            Header = "Averbação", Width = new DataGridLength(110), ItemsSource = Enum.GetValues(typeof(BuildingStatus)),
+            SelectedItemBinding = new System.Windows.Data.Binding(nameof(BuildingRow.Averbacao)) { Mode = System.Windows.Data.BindingMode.TwoWay },
+        });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Alvará", Binding = B(nameof(BuildingRow.Alvara)), Width = new DataGridLength(80) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Data alvará", Binding = B(nameof(BuildingRow.AlvaraData), "dd/MM/yyyy"), Width = new DataGridLength(80) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Habite-se", Binding = B(nameof(BuildingRow.HabiteSe)), Width = new DataGridLength(80) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Data habite-se", Binding = B(nameof(BuildingRow.HabiteSeData), "dd/MM/yyyy"), Width = new DataGridLength(90) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "CND (INSS)", Binding = B(nameof(BuildingRow.Cnd)), Width = new DataGridLength(80) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "CNO", Binding = B(nameof(BuildingRow.Cno)), Width = new DataGridLength(80) });
+        Grid.Columns.Add(new DataGridTextColumn { Header = "Conclusão", Binding = B(nameof(BuildingRow.DataConclusao), "dd/MM/yyyy"), Width = new DataGridLength(80) });
+    }
 }

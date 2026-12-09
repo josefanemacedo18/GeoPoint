@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using GeoPoint.Core.Calc;
 using GeoPoint.Core.Geometry;
 using GeoPoint.Core.Memorial;
@@ -14,7 +15,11 @@ namespace GeoPoint.Revit.UI;
 public sealed class ViaRow : Notify
 {
     private string _nome;
-    public ViaRow(ViaRecord v) { Via = v; _nome = v.Nome; Largura = v.Largura; Calcada = v.Calcada; Prolongamento = v.Prolongamento; }
+    public ViaRow(ViaRecord v) { Via = v; _nome = v.Nome; Largura = v.Largura; Calcada = v.Calcada; Prolongamento = v.Prolongamento; Situacao = v.Situacao; AcessoControlado = v.AcessoControlado; Privada = v.Privada; }
+    /// <summary>Existente, projetada (aberta pelo loteamento) ou prolongamento (1.18).</summary>
+    public ViaSituacao Situacao { get; set; }
+    public bool AcessoControlado { get; set; }
+    public bool Privada { get; set; }
     public ViaRecord Via { get; }
     public string Nome { get => _nome; set => Set(ref _nome, value ?? ""); }
     public double Largura { get; set; }
@@ -86,6 +91,7 @@ public partial class ViasWindow : Window
 
     public ViasWindow(ParcelProject project, ProjectContext ctx, StreetSettings st)
     {
+        Loaded += (_, _) => AddProcessColumns();
         _project = project;
         _st = st;
         _ctx = ctx;
@@ -233,6 +239,7 @@ public partial class ViasWindow : Window
         foreach (var v in _vias)
         {
             v.Via.Nome = v.Nome.Trim(); v.Via.Largura = v.Largura; v.Via.Calcada = v.Calcada; v.Via.Prolongamento = v.Prolongamento;
+            v.Via.Situacao = v.Situacao; v.Via.AcessoControlado = v.AcessoControlado; v.Via.Privada = v.Privada;
         }
         _project.Vias = _vias.Select(v => v.Via).ToList();
         _project.Cruzamentos = crossings;
@@ -251,5 +258,29 @@ public partial class ViasWindow : Window
         }
         foreach (var l in _project.Lots) l.EdgeInfos.RemoveAll(i => i.IsEmpty);
         return true;
+    }
+
+    private bool _processColumns;
+
+    /// <summary>Colunas dos processos (1.18): situação da via, acesso controlado e via privada de condomínio.</summary>
+    private void AddProcessColumns()
+    {
+        if (_processColumns) return;
+        _processColumns = true;
+        ViasGrid.Columns.Add(new DataGridComboBoxColumn
+        {
+            Header = "Situação", Width = new DataGridLength(110), ItemsSource = Enum.GetValues(typeof(ViaSituacao)),
+            SelectedItemBinding = new System.Windows.Data.Binding(nameof(ViaRow.Situacao)) { Mode = System.Windows.Data.BindingMode.TwoWay },
+        });
+        ViasGrid.Columns.Add(new DataGridCheckBoxColumn
+        {
+            Header = "Acesso controlado", Width = new DataGridLength(110),
+            Binding = new System.Windows.Data.Binding(nameof(ViaRow.AcessoControlado)) { Mode = System.Windows.Data.BindingMode.TwoWay, UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+        });
+        ViasGrid.Columns.Add(new DataGridCheckBoxColumn
+        {
+            Header = "Privada (condomínio)", Width = new DataGridLength(125),
+            Binding = new System.Windows.Data.Binding(nameof(ViaRow.Privada)) { Mode = System.Windows.Data.BindingMode.TwoWay, UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+        });
     }
 }

@@ -74,6 +74,7 @@ public abstract class CommandBase : IExternalCommand
     {
         try
         {
+            ProjectStore.BeginCommand(Title);
             var s = new GpSession(commandData.Application);
             Logger.Info($"Comando: {GetType().Name}");
             if (BackupReason is { } reason) Backups.Save(s, reason);

@@ -337,7 +337,8 @@ public sealed class CmdHachuras : CommandBase
                     // Parâmetros compartilhados GP_* na categoria Componentes de detalhe (regiões preenchidas).
                     foreach (var warn in NativeElements.EnsureParameters(s.Doc, new[] { BuiltInCategory.OST_DetailComponents })) Logger.Info("Parâmetros GP_*: " + warn);
                     var ctx = s.NewContext();
-                    fill = (fr, l) => NativeElements.SetParameters(fr, l, ctx.Report(l));
+                    string procName = GeoPoint.Core.Processes.ProcessMigration.Current(s.Project)?.Nome ?? s.Project.Situacao ?? "";
+                    fill = (fr, l) => NativeElements.SetParameters(fr, l, ctx.Report(l), procName);
                 }
                 n = Hatcher.Apply(s.Doc, view, order, l => order.IndexOf(l), Math.Clamp(w.Number("space"), 0.5, 10), after: fill);
             }

@@ -5,6 +5,8 @@ using GeoPoint.Core.Model;
 using GeoPoint.Core.Office;
 using GeoPoint.Core.Topology;
 using GeoPoint.Core.Urban;
+using GeoPoint.Core.Memorial;
+using GeoPoint.Core.Export;
 
 namespace GeoPoint.Core.Processes;
 
@@ -227,5 +229,150 @@ public static class ProcessPackage
             }
         }
         return ms.ToArray();
+    }
+}
+
+/// <summary>Resultado da montagem do pacote do processo.</summary>
+public sealed class PackageResult
+{
+    public List<ProcessPackage.Item> Items { get; } = new();
+    /// <summary>Pendências da verificação e documentos que não puderam ser gerados (com o motivo).</summary>
+    public List<string> Pendencias { get; } = new();
+    public string Procedimento { get; init; } = "";
+    public string Readme { get; set; } = "";
+}
+
+/// <summary>
+/// Monta todos os documentos do procedimento da fase ativa: memoriais (com os quadros do procedimento), anuências (uma por
+/// confrontante), documentos próprios (averbação, servidão, superfície, condomínio, descaracterização), planilhas (SIGEF e Excel)
+/// e o relatório do processo. Cada documento que falhar vira pendência – o pacote sai com o resto.
+/// </summary>
+public static class ProcessPackageBuilder
+{
+    public static PackageResult Build(ProjectContext ctx, MemorialPhrases phrases, byte[]? template, IReadOnlyList<LotRecord> lots, DateTime date)
+    {
+        var p = ctx.Project;
+        var def = ProcessMigration.Current(p);
+        string nome = def?.Nome ?? (string.IsNullOrWhiteSpace(p.Situacao) ? "Processo" : p.Situacao);
+        var res = new PackageResult { Procedimento = nome };
+        if (lots.Count == 0) { res.Pendencias.Add("Nenhum lote escolhido."); return Finish(res, date); }
+        var docs = new ProcessDocs(ctx, phrases);
+        var gen = new MemorialGenerator(ctx, phrases);
+        var pr = p.Processo;
+        int n = 0;
+        string Num(string name) => $"{++n:00} - {name}";
+        void Try(string what, Action a)
+        {
+            try { a(); }
+            catch (Exception ex) { res.Pendencias.Add($"{what}: não gerado – {ex.Message}"); }
+        }
+        void Add(string path, byte[] bytes) => res.Items.Add(new ProcessPackage.Item(path, bytes));
+        bool has(ProcFeature f) => def?.Has(f) == true;
+
+        // Memoriais.
+        if (has(ProcFeature.Titulo))
+        {
+            foreach (var l in lots)
+                Try($"Memorial de retificação – {l.DisplayName}", () => Add($"Memoriais/{Num("Memorial de retificação - " + l.DisplayName)}.docx", gen.Generate(docs.Retificacao(l, date), template)));
+        }
+        else if (has(ProcFeature.Georref))
+        {
+            Try("Memorial georreferenciado", () => Add($"Memoriais/{Num("Memorial descritivo georreferenciado")}.docx",
+                gen.Generate(docs.Georref(lots, date, def!.Key == "demarcacao"), template)));
+        }
+        else if (has(ProcFeature.Aprovacao) || has(ProcFeature.ViasNovas) || has(ProcFeature.Reurb) || has(ProcFeature.AcessoControlado))
+        {
+            Try("Memorial do parcelamento", () => Add($"Memoriais/{Num("Memorial descritivo - " + nome)}.docx", gen.Generate(docs.Parcelamento(def!, date), template)));
+        }
+        else if (!has(ProcFeature.Condominio) && !has(ProcFeature.Servidao) && !has(ProcFeature.Superficie) && !has(ProcFeature.Averbacao) && !has(ProcFeature.Descaracterizacao))
+        {
+            foreach (var l in lots)
+                Try($"Memorial – {l.DisplayName}", () => Add($"Memoriais/{Num("Memorial descritivo - " + l.DisplayName)}.docx",
+                    gen.Generate(new MemorialRequest { Kind = MemorialKind.Lotes, Lots = new() { l }, Date = date, Subtitle = def?.Nome, IncludeMarcos = has(ProcFeature.Marcos) }, template)));
+        }
+
+        // Condomínio, servidão, superfície.
+        if (has(ProcFeature.Condominio))
+            foreach (var c in p.Condominios.Where(c => c.FaseId == p.Fase.Id))
+            {
+                if (c.Tipo == CondominioTipo.Edilicio)
+                    Try($"Memorial do condomínio {c.Denominacao}", () => Add($"Memoriais/{Num("Memorial de incorporação - " + c.Denominacao)}.docx", gen.Generate(docs.CondominioEdilicio(c, date), template)));
+                else
+                    Try($"Memorial do condomínio {c.Denominacao}", () => Add($"Memoriais/{Num("Memorial do condomínio de lotes - " + c.Denominacao)}.docx", gen.Generate(docs.Parcelamento(def!, date), template)));
+            }
+        if (has(ProcFeature.Servidao))
+        {
+            var ss = p.Servidoes.Where(s => s.FaseId == p.Fase.Id).ToList();
+            if (ss.Count == 0) res.Pendencias.Add("Servidão: cadastre a faixa (Processo › Servidão e superfície).");
+            foreach (var s in ss)
+            {
+                string fx = p.FindLot(s.FaixaLotId)?.DisplayName ?? "faixa";
+                Try($"Memorial da servidão {fx}", () => Add($"Memoriais/{Num("Memorial da servidão - " + fx)}.docx", gen.Generate(docs.Servidao(s, date), template)));
+                Try($"Termo de servidão {fx}", () => Add($"Documentos/{Num("Escritura - minuta de servidão - " + fx)}.docx", docs.ServidaoTermo(s, date)));
+            }
+        }
+        if (has(ProcFeature.Superficie))
+        {
+            var ss = p.Superficies.Where(s => s.FaseId == p.Fase.Id).ToList();
+            if (ss.Count == 0) res.Pendencias.Add("Direito de superfície: cadastre o terreno (Processo › Servidão e superfície).");
+            foreach (var s in ss)
+            {
+                string t = p.FindLot(s.LotId)?.DisplayName ?? "terreno";
+                Try($"Direito de superfície {t}", () => Add($"Memoriais/{Num("Memorial do direito de superfície - " + t)}.docx", gen.Generate(docs.Superficie(s, date), template)));
+            }
+        }
+
+        // Averbação e descaracterização (por lote).
+        if (has(ProcFeature.Averbacao))
+            foreach (var l in lots)
+                Try($"Averbação – {l.DisplayName}", () => Add($"Documentos/{Num("Quadro de averbação - " + l.DisplayName)}.docx", docs.Averbacao(l, date)));
+        if (has(ProcFeature.Descaracterizacao))
+            foreach (var l in lots)
+                Try($"Descaracterização – {l.DisplayName}", () => Add($"Documentos/{Num("Descaracterização - " + l.DisplayName)}.docx", docs.Descaracterizacao(l, date)));
+
+        // Anuências: uma carta por confrontante (na retificação, só os das divisas alteradas, se assim escolhido).
+        if (has(ProcFeature.Anuencia) || has(ProcFeature.Titulo))
+        {
+            var an = new AnuenciaGenerator(ctx);
+            foreach (var l in lots)
+                Try($"Anuências – {l.DisplayName}", () =>
+                {
+                    var groups = has(ProcFeature.Titulo)
+                        ? Retificacao.Analyze(ctx, l, pr?.AnuenciaSoDivisasAfetadas ?? true).Afetados
+                        : AnuenciaGenerator.Groups(ctx, l, includeVias: false);
+                    foreach (var (gname, bytes) in an.GenerateEach(l, groups, date))
+                        Add($"Anuências/{Num($"Anuência - {l.DisplayName} - {gname}")}.docx", bytes);
+                });
+        }
+
+        // Planilhas.
+        if (has(ProcFeature.Sigef))
+            Try("Planilha do SIGEF", () =>
+            {
+                var sg = SigefOds.Build(ctx, lots);
+                Add($"Planilhas/{Num("Planilha SIGEF")}.ods", sg.Bytes);
+                res.Pendencias.AddRange(sg.Warnings.Select(w => "SIGEF: " + w));
+            });
+        Try("Planilha do processo", () => Add($"Planilhas/{Num("Planilha do processo")}.xlsx", ProcessExcel.Build(ctx, lots, date)));
+
+        // Relatório (com a verificação).
+        List<ValidationIssue> issues;
+        try { issues = ProjectValidator.Validate(ctx); }
+        catch (Exception ex) { issues = new(); res.Pendencias.Add("Verificação: " + ex.Message); }
+        res.Pendencias.InsertRange(0, issues.Where(i => i.Severity >= DiagnosticSeverity.Warning).Select(i => (i.LotName.Length > 0 ? i.LotName + ": " : "") + i.Message));
+        Try("Relatório do processo", () => Add($"{Num("Relatório do processo")}.docx", docs.Relatorio(date, issues)));
+        return Finish(res, date);
+    }
+
+    private static PackageResult Finish(PackageResult res, DateTime date)
+    {
+        var dedup = ProcessPackage.Dedup(res.Items);
+        res.Items.Clear();
+        res.Items.AddRange(dedup);
+        var pend = res.Pendencias.Distinct().ToList();
+        res.Pendencias.Clear();
+        res.Pendencias.AddRange(pend);
+        res.Readme = ProcessPackage.Readme(res.Procedimento, res.Items, res.Pendencias, date.Date == DateTime.Today ? DateTime.Now : date);
+        return res;
     }
 }

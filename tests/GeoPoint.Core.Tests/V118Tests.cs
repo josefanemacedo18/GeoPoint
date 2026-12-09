@@ -477,4 +477,33 @@ public class V118Tests
         Assert.Equal(4, zz.Entries.Count);
         Assert.Contains(zz.Entries, e => e.FullName.StartsWith("LEIA-ME", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void PackageBuilder_EveryProcedure_ProducesFilesOrClearPendencies()
+    {
+        var (p, a, b) = TwoLots();
+        a.EdgeInfos.Add(new EdgeInfo { MX = 6, MY = 0, Confrontante = "Rua E", Testada = true });
+        a.AreaTitulo = 340; a.Titulo = new TitleRecord { Frente = 12, Fundos = 12, LateralDireita = 28, LateralEsquerda = 28 };
+        var date = new DateTime(2026, 12, 9);
+        foreach (var def in ProcedureCatalog.All)
+        {
+            ProcessMigration.SetProcedure(p, def.Key);
+            var ctx = TestProjects.Context(p);
+            var r = ProcessPackageBuilder.Build(ctx, new MemorialPhrases(), null, new[] { a }, date);
+            Assert.Contains(r.Items, i => i.Path.Contains("Relatório do processo"));
+            Assert.Contains(r.Items, i => i.Path.EndsWith(".xlsx"));
+            Assert.Equal(r.Items.Count, r.Items.Select(i => i.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.DoesNotContain(r.Pendencias, x => x.Contains("NullReference") || x.Contains("Object reference"));
+            Assert.Contains("ASSINATURA DIGITAL", r.Readme);
+            if (def.Key == "retificacao")
+            {
+                Assert.Contains(r.Items, i => i.Path.StartsWith("Memoriais/") && i.Path.Contains("retificação"));
+                Assert.Contains(r.Items, i => i.Path.StartsWith("Anuências/"));   // laterais alteradas (28 × 30): carta do vizinho
+            }
+            if (def.Has(ProcFeature.Sigef)) Assert.Contains(r.Items, i => i.Path.EndsWith(".ods"));
+            var zip = ProcessPackage.Zip(r.Items, r.Readme);
+            using var z = new ZipArchive(new MemoryStream(zip));
+            Assert.Equal(r.Items.Count + 1, z.Entries.Count);
+        }
+    }
 }

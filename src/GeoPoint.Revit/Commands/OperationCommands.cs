@@ -134,11 +134,38 @@ public sealed class CmdDesmembramento : CommandBase
             }
             catch (Autodesk.Revit.Exceptions.OperationCanceledException) { }
         }
+        // 1.18: lotes resultantes abaixo da área mínima do perfil urbanístico – confirma antes de registrar (desdobro/desmembramento).
+        if (!ConfirmMinimums(s, w)) return Result.Cancelled;
         var op = Register(s, state, w);
         if (op is null) return Result.Failed;
         if (state.Sheets) CmdPranchas.GenerateForOperation(s, op, ask: true);
         var kids = op.ChildIds.Select(s.Project.FindLot).Where(l => l is not null).Select(l => l!.DisplayName);
         return OpHelpers.Finish(s, op, MemorialKind.Desmembramento, $"{string.Join(", ", kids)}.");
+    }
+
+    /// <summary>Partes abaixo da área mínima do perfil: avisa e pergunta (false = voltar sem registrar).</summary>
+    private static bool ConfirmMinimums(GpSession s, DesmembramentoWindow w)
+    {
+        try
+        {
+            var rules = s.NewContext().Rules;
+            if (rules is null || rules.AreaMinimaLote <= 0) return true;
+            var small = w.Rows.Where(r => r.Piece.Region.Area + 1e-9 < rules.AreaMinimaLote)
+                .Select(r => $"{r.Nome.Trim()}: {Fmt.N(r.Piece.Region.Area, 2)} m²").ToList();
+            if (small.Count == 0) return true;
+            string proc = GeoPoint.Core.Processes.ProcessMigration.Current(s.Project)?.Nome ?? "Corte";
+            var td = new TaskDialog("GeoPoint – Área mínima")
+            {
+                MainInstruction = $"{small.Count} lote(s) abaixo da área mínima ({Fmt.N(rules.AreaMinimaLote, 2)} m² – perfil {rules.Name})",
+                MainContent = "• " + string.Join("\n• ", small) + $"\n\nProcedimento: {proc}. A prefeitura pode não aprovar lotes abaixo do mínimo da lei municipal " +
+                              "(confira também a testada mínima no quadro de áreas, depois do registro).",
+                CommonButtons = TaskDialogCommonButtons.Cancel,
+            };
+            td.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Registrar assim mesmo", "Ex.: área remanescente, lote de uso especial ou lei que admite exceção.");
+            td.AddCommandLink(TaskDialogCommandLinkId.CommandLink2, "Voltar sem registrar");
+            return td.Show() == TaskDialogResult.CommandLink1;
+        }
+        catch (Exception ex) { Logger.Error("Conferência de área mínima", ex); return true; }
     }
 
     /// <summary>Cria os lotes resultantes, aplica remanescente, proprietários, confrontantes e anexações.</summary>

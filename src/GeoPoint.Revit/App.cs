@@ -35,6 +35,7 @@ public sealed class App : IExternalApplication
             Add(lotes, "Atualizar\nLotes", typeof(Commands.CmdAtualizar), "Atualiza os lotes depois de editar as linhas no desenho.", IconKind.Sync);
             Add(lotes, "Fases", typeof(Commands.CmdFases), "Fases do projeto (ex.: situação atual → remembramento → desmembramento). Cada fase tem seus lotes, numeração de vértices, memoriais, pranchas e vista de trabalho.", IconKind.Phases);
             Add(lotes, "Dados do\nImóvel", typeof(Commands.CmdDadosImovel), "Proprietário, matrícula, município, RRT/ART e perfil de parâmetros urbanísticos do projeto.", IconKind.Info);
+            Add(lotes, "Processo", typeof(Commands.CmdProcesso), "Procedimento da fase (desdobro, remembramento, retificação, georreferenciamento, condomínio, servidão, loteamento, REURB e outros – 19 ao todo): lista de documentos, título e certidões, vértices do INCRA e tipos de limite, condomínio, servidão e superfície. Gera o pacote do processo (memoriais, anuências, quadros, planilha do SIGEF e relatório).", IconKind.Process);
 
             var geo = app.CreateRibbonPanel(TabName, "Georreferência");
             Add(geo, "Definir\nReferência", typeof(Commands.CmdReferencia), "Informe a coordenada (Google Maps/Earth, QGIS, GPS ou UTM) de um vértice. As demais coordenadas são calculadas pelos azimutes e distâncias do desenho.", IconKind.Reference);
@@ -113,7 +114,7 @@ public sealed class App : IExternalApplication
     }
 }
 
-public enum IconKind { Recognize, Manager, Sync, Info, Reference, Traverse, Split, Merge, Setback, Annotate, Table, Memorial, Globe, Excel, Check, Settings, Help, Hatch, Street, Signature, Sheet, Phases, Import, Generate, Building, Pdf, Dwg }
+public enum IconKind { Recognize, Manager, Sync, Info, Reference, Traverse, Split, Merge, Setback, Annotate, Table, Memorial, Globe, Excel, Check, Settings, Help, Hatch, Street, Signature, Sheet, Phases, Import, Generate, Building, Pdf, Dwg, Process }
 
 /// <summary>Ícones vetoriais desenhados em código (sem arquivos externos).</summary>
 public static class Icons
@@ -275,6 +276,17 @@ public static class Icons
             case IconKind.Excel:
                 dc.DrawRectangle(Green, null, new Rect(3, 4, 26, 24));
                 dc.DrawText(new FormattedText("X", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), 16, Brushes.White, 1.0), new Point(10, 5));
+                break;
+            case IconKind.Process:
+                // Prancheta com lista conferida.
+                dc.DrawRoundedRectangle(Light, P(Blue, 2), new Rect(6, 5, 20, 24), 2, 2);
+                dc.DrawRectangle(Blue, null, new Rect(12, 3, 8, 5));
+                for (int i = 0; i < 3; i++)
+                {
+                    double y = 13 + i * 5.5;
+                    dc.DrawGeometry(null, P(Green, 1.8), Geometry.Parse($"M 9,{y} L 10.5,{y + 1.5} L 13,{y - 1.5}"));
+                    dc.DrawLine(P(Gray, 1.6), new Point(15, y), new Point(23, y));
+                }
                 break;
             case IconKind.Check:
                 dc.DrawEllipse(Green, null, new Point(16, 16), 13, 13);

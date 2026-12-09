@@ -15,6 +15,14 @@ public static class ProjectStore
     private const string FieldJson = "Json";
     private const string FieldVersion = "Version";
 
+    /// <summary>Comando em execução (para o registro de alterações) e número da execução.</summary>
+    public static string? CurrentCommand { get; private set; }
+    private static int _execution, _loggedExecution = -1;
+    private static readonly System.Collections.Generic.HashSet<string> MigrationBackups = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Chamado no início de cada comando: o primeiro Save desse comando entra no registro de alterações.</summary>
+    public static void BeginCommand(string title) { CurrentCommand = title; _execution++; }
+
     private static Schema GetSchema()
     {
         var s = Schema.Lookup(SchemaGuid);
@@ -66,8 +74,22 @@ public static class ProjectStore
             Logger.Error("Falha ao ler dados do GeoPoint do modelo.", ex);
             throw new InvalidOperationException("Os dados do GeoPoint gravados neste modelo não puderam ser lidos. Detalhes no registro em " + Logger.Folder, ex);
         }
+        bool fromFile = project is not null;
         project ??= new ParcelProject();
         Normalize(project);
+        GeoPoint.Core.Processes.ProcessMigration.Normalize(project);
+        if (GeoPoint.Core.Processes.ProcessMigration.NeedsMigration(project))
+        {
+            // 1.18: dados dos processos. Antes de migrar um projeto gravado, guarda uma cópia (Backups) para poder voltar.
+            string key = string.IsNullOrEmpty(doc.PathName) ? doc.Title : doc.PathName;
+            if (fromFile && project.Lots.Count > 0 && MigrationBackups.Add(key))
+            {
+                try { GeoPoint.Core.Model.ProjectBackups.Save(Backups.Folder(doc), project, "antes da migração 1.18"); }
+                catch (Exception ex) { Logger.Error("Cópia antes da migração 1.18", ex); }
+            }
+            try { GeoPoint.Core.Processes.ProcessMigration.Migrate(project); }
+            catch (Exception ex) { Logger.Error("Migração 1.18 dos processos", ex); }
+        }
         project.Frame = CaptureFrame(doc);
         return project;
     }
@@ -112,6 +134,12 @@ public static class ProjectStore
     public static void Save(Document doc, ParcelProject project)
     {
         _ = project.Fase; // lotes e operações novos ficam na fase ativa
+        // Registro de alterações (1.18): uma entrada por comando que gravou dados.
+        if (CurrentCommand is { } cmd && _loggedExecution != _execution)
+        {
+            _loggedExecution = _execution;
+            try { project.Log(cmd, $"{project.Fase.Label}; {project.Lots.Count(l => l.FaseId == project.Fase.Id && l.Status == LotStatus.Ativo)} lote(s) ativo(s)."); } catch { }
+        }
         var schema = GetSchema();
         var ds = Find(doc, schema) ?? DataStorage.Create(doc);
         var entity = new Entity(schema);

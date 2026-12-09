@@ -23,6 +23,66 @@ Para remover: feche o Revit e execute **`Desinstalar.bat`**.
 
 ---
 
+## Novidades da versão 1.18 – processos de lotes e glebas e pranchas de A4 a A0
+
+### Botão **Processo** (painel Lotes)
+
+Cada fase tem o seu **procedimento**, escolhido entre os 19 de lotes e glebas:
+
+| Lotes | Glebas |
+|---|---|
+| Desdobro · Remembramento / Unificação · Retificação de área · Demarcação e aviventação de rumos · Georreferenciamento urbano · Averbação de construção ou demolição · Instituição de condomínio edilício · Instituição de servidão · Direito de superfície | Loteamento · Desmembramento · Loteamento de acesso controlado · Condomínio de lotes · Remembramento de glebas · Reloteamento · Descaracterização (rural → urbano) · REURB · Georreferenciamento (INCRA/SIGEF) · Retificação e demarcação da gleba |
+
+O procedimento define a lista de documentos, os quadros dos memoriais e as verificações. Abas da janela:
+
+- **Documentos** – protocolo e a **lista de documentos** do procedimento (marque o que já foi providenciado; a data entra sozinha).
+  A lista é de conferência: **as exigências variam entre cartórios, prefeituras e o INCRA** – confirme com o órgão.
+  Na retificação: anuência **só das divisas alteradas** (opção) e quadro de anuência no próprio memorial.
+- **Título e certidões** – medidas do título (frente, fundos, laterais, área, perímetro, descrição), **certidões com validade**
+  (*Sugerir validades* preenche pelos prazos usuais) e **cadeia de titularidade**. A verificação avisa antes de vencer
+  (dias em Configurações › Responsável técnico).
+- **Vértices e limites** – para cada vértice: **tipo M/P/V**, **código do INCRA** (CCCC-T-NNNN), **método de posicionamento**
+  (PG1…PS4), **σ** de longitude, latitude e altura e a **situação do marco** (existente, implantado, aviventado, a implantar).
+  *Gerar códigos que faltam* numera pelo código do credenciado (Configurações › Responsável técnico). A conferência usa a tabela
+  de precisão do Manual Técnico do INCRA (0,50 m em limites artificiais, 3,00 m em naturais, 7,50 m em inacessíveis).
+  Para cada divisa: **tipo de limite** (LA1–LA7, LN1–LN6), **CNS** e **matrícula** do confrontante.
+- **Georreferenciamento** – dados da planilha do SIGEF (natureza, situação, SNCR, CNS) e do levantamento.
+- **Parcelamento** – aprovação municipal, acesso controlado, descaracterização (com histórico) e REURB (com os ocupantes de cada lote).
+- **Condomínio** – edilício (unidades, área comum rateada pela privativa) ou de lotes (unidades = lotes com uso *Unidade privativa*
+  dentro da gleba); **frações ideais** por área privativa, área real total ou manual (soma conferida = 100%).
+- **Servidão e superfície** – faixa, imóvel serviente e dominante, finalidade, largura; direito de superfície com superficiários e prazo.
+- **Verificação** – conferência do procedimento somada à verificação geral do projeto.
+
+Botões: **Gerar pacote do processo** (memoriais com os quadros do procedimento, **uma anuência por confrontante**, quadros de
+averbação, minuta de servidão, planilha do SIGEF, planilha Excel e **relatório do processo**, num `.zip` ou numa pasta, com um
+**LEIA-ME** das pendências e da assinatura digital), **Planilha SIGEF (.ods)** e **Planilha do processo (Excel)**.
+
+**Retificação**: o quadro comparativo título × levantamento usa a tolerância do perfil urbanístico (nova: *Tolerância para as
+medidas do título*). Sem lados definidos (frente, fundos, laterais), a medida aparece como *lado não definido* – marque a testada.
+
+**Planilha do SIGEF**: leiaute da planilha modelo do INCRA (aba *identificacao* e uma aba *perimetro_N* por parcela), coordenadas
+geodésicas SIRGAS 2000 em graus, minutos e segundos com 3 casas, vértices no sentido horário. **Confira a planilha antes de enviar:**
+o GeoPoint avisa o que falta (tipo, código, método, sigmas, altura), mas a validação final é a do SIGEF.
+
+**Assinatura digital**: o GeoPoint **não assina** os documentos. O LEIA-ME do pacote explica: salvar em PDF/A, assinar com
+certificado ICP-Brasil (ou gov.br, quando aceito) e conferir no validador do ITI.
+
+### Outras novidades
+
+- **Pranchas de A4 a A0**, em retrato e paisagem: os modelos padrão de cada formato já aparecem na lista. Textos, norte e blocos
+  crescem com o papel e as margens seguem a ABNT NBR 10068 (10 mm em A0/A1, 7 mm nos demais; 25 mm à esquerda). Em *Modelos de
+  prancha*, trocar o papel ou a orientação oferece recalcular os blocos e ajustar os textos.
+- **Novos usos de lote**: *Unidade privativa*, *Área comum* e *Via privada* (condomínio de lotes).
+- **Vias**: situação (existente, projetada, prolongamento), *acesso controlado* e *privada (condomínio)*.
+- **Construção existente**: situação para averbação (a averbar, averbada, em construção, a demolir, demolida), alvará, habite-se,
+  CND/CNO e data de conclusão.
+- **Corte**: lote resultante abaixo da área mínima do perfil pede confirmação antes de registrar.
+- **Hachuras**: novos parâmetros `GP_Procedimento` e `GP_FracaoIdeal`.
+- **Configurações**: código do credenciado no INCRA, dias de aviso de vencimento e aba **Textos dos processos** (textos editáveis
+  dos documentos, com marcadores `{MATRICULA}` e trechos opcionais entre `[ ]`).
+- **Registro de alterações**: cada comando que grava dados fica registrado (data, usuário, fase), e aparece na planilha do processo.
+- Projetos antigos são atualizados ao abrir; antes, o GeoPoint guarda uma **cópia de segurança** ("antes da migração 1.18").
+
 ## Novidades da versão 1.17.1 – confrontantes em negrito e anuência mais enxuta
 
 - **Memorial descritivo**: na descrição do perímetro, o nome de cada **confrontante** sai em **negrito**
@@ -761,6 +821,9 @@ Prévia com medidas, área e perímetro; desenha linhas nativas, cadastra e anot
 **Atualizar Lotes** – depois de editar as linhas, recalcula os lotes (confrontantes e testadas mantidos).
 
 **Fases** – ver acima.
+
+**Processo** – procedimento da fase, documentos, título e certidões, vértices do INCRA, condomínio, servidão e pacote do processo
+(ver *Novidades da versão 1.18*).
 
 **Dados do Imóvel** – dados comuns a todos os lotes: denominação, tipo, bairro, município, UF, CEP, comarca, cartório, finalidade,
 RRT/ART e **perfil urbanístico**. Proprietário, matrícula, inscrição, endereço, CCIR e CAR são de cada lote (*Gerenciar Lotes*).

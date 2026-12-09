@@ -34,7 +34,7 @@
                       SelectionChanged="Grid_SelectionChanged" CellEditEnding="Grid_CellEditEnding">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Lote" Binding="{Binding LotName}" IsReadOnly="True" Width="140"/>
-                    <DataGridTextColumn Header="Edificação" Binding="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                    <DataGridTextColumn Header="Edificação" Binding="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
                     <DataGridTextColumn Header="Uso" Binding="{Binding Uso, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
                     <DataGridTextColumn Header="Pavim." Binding="{Binding Pavimentos, UpdateSourceTrigger=LostFocus}" Width="55"/>
                     <DataGridTextColumn Header="Projeção (m²)" Binding="{Binding AreaText}" IsReadOnly="True" Width="95"/>
